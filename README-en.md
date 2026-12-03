@@ -127,6 +127,56 @@ Admins set the default theme in `/setup` (field "Tema padrão do app", i.e. defa
 
 ---
 
+## 📸 Screenshots
+
+The app and site UI shown are in Portuguese; the site also has an English version.
+
+### App dashboard
+
+<p align="center">
+  <img src="assets/screenshots/painel.webp" alt="Jellyfin admin dashboard showing DriveFlin branding with the Órbita theme applied" width="900"/><br>
+  <em>Jellyfin admin dashboard with DriveFlin branding and the Órbita theme</em>
+</p>
+
+### Official website (driveflin.org)
+
+<p align="center">
+  <img src="assets/screenshots/site-home.webp" alt="Home page of the DriveFlin official website" width="900"/><br>
+  <em>Home page</em>
+</p>
+
+<div align="center">
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <img src="assets/screenshots/site-como-funciona.webp" alt="DriveFlin website section explaining how it works" width="100%"/><br>
+      <em>How it works</em>
+    </td>
+    <td width="50%" align="center">
+      <img src="assets/screenshots/site-recursos.webp" alt="DriveFlin website section listing its features" width="100%"/><br>
+      <em>Features</em>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <img src="assets/screenshots/site-temas.webp" alt="DriveFlin website section showcasing the built-in themes" width="100%"/><br>
+      <em>Theme showcase</em>
+    </td>
+    <td width="50%" align="center">
+      <img src="assets/screenshots/site-comparativo.webp" alt="DriveFlin website comparison between DriveFlin and a traditional server" width="100%"/><br>
+      <em>DriveFlin vs. a traditional server</em>
+    </td>
+  </tr>
+</table>
+</div>
+
+<p align="center">
+  <img src="assets/screenshots/site-mobile.webp" alt="DriveFlin website on a mobile screen, showing the home page and the menu" width="460"/><br>
+  <em>On mobile: home page and menu</em>
+</p>
+
+---
+
 ## 🏗️ Architecture
 
 ```mermaid
@@ -312,11 +362,6 @@ npx wrangler deploy
 - ⚡ **Technical Differences & Serverless Architecture:** [https://driveflin.org/differences.php](https://driveflin.org/differences.php)
 - ❓ **FAQ & Troubleshooting:** [https://driveflin.org/faq.php](https://driveflin.org/faq.php)
 - 👥 **Community & Collaboration:** [https://driveflin.org/community.php](https://driveflin.org/community.php)
-
-<p align="center">
-  <a href="https://driveflin.org" target="_blank"><img src="assets/screenshots/site-home.webp" alt="Homepage of the DriveFlin official website at driveflin.org" width="720"/></a><br>
-  <sub>Official website: driveflin.org</sub>
-</p>
 
 ---
 

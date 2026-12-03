@@ -392,8 +392,10 @@ html[data-df-theme="aurora"][data-theme] {
   background-repeat: no-repeat !important;
 }
 
-/* Barra nova (MUI, Jellyfin 10.11): ícone do topo esquerdo */
-.MuiAppBar-root img[src*="icon-transparent"] {
+/* Barra nova (MUI) e gaveta do painel de administração: ícone do Jellyfin → marca DriveFlin */
+.MuiAppBar-root img[src*="icon-transparent"],
+.MuiDrawer-root img[src*="icon-transparent"],
+.MuiListItemIcon-root img[src*="icon-transparent"] {
   content: url("/assets/brand/logo-mark.svg");
   width: 1.75em !important;
   height: auto !important;

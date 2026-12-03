@@ -124,6 +124,42 @@ O menu também traz a opção **Jellyfin original**, que volta às cores padrão
 
 ---
 
+## 📸 Capturas de tela
+
+### Painel do app
+
+<p align="center">
+  <img src="assets/screenshots/painel.webp" alt="Painel de administração do Jellyfin com a marca e o tema Órbita do DriveFlin" width="900"/><br/>
+  <em>Painel de administração do Jellyfin com a marca e o tema Órbita do DriveFlin</em>
+</p>
+
+### Site oficial (driveflin.org)
+
+<p align="center">
+  <img src="assets/screenshots/site-home.webp" alt="Página inicial do site driveflin.org" width="900"/><br/>
+  <em>Página inicial</em>
+</p>
+
+<div align="center">
+<table>
+  <tr>
+    <td width="50%" align="center"><img src="assets/screenshots/site-como-funciona.webp" alt="Seção Como funciona do site driveflin.org" width="100%"/><br/><em>Como funciona</em></td>
+    <td width="50%" align="center"><img src="assets/screenshots/site-recursos.webp" alt="Seção Recursos do site driveflin.org" width="100%"/><br/><em>Recursos</em></td>
+  </tr>
+  <tr>
+    <td width="50%" align="center"><img src="assets/screenshots/site-temas.webp" alt="Vitrine dos temas no site driveflin.org" width="100%"/><br/><em>Vitrine dos temas</em></td>
+    <td width="50%" align="center"><img src="assets/screenshots/site-comparativo.webp" alt="Comparativo entre o DriveFlin e um servidor tradicional" width="100%"/><br/><em>DriveFlin vs. servidor tradicional</em></td>
+  </tr>
+</table>
+</div>
+
+<p align="center">
+  <img src="assets/screenshots/site-mobile.webp" alt="Site driveflin.org no celular, com a página inicial e o menu" width="460"/><br/>
+  <em>No celular: página inicial e menu</em>
+</p>
+
+---
+
 ## 🏗️ Arquitetura
 
 ```mermaid
@@ -309,11 +345,6 @@ npx wrangler deploy
 - ⚡ **Comparativo Técnico e Serverless:** [https://driveflin.org/differences.php](https://driveflin.org/differences.php)
 - ❓ **FAQ e Resolução de Problemas:** [https://driveflin.org/faq.php](https://driveflin.org/faq.php)
 - 👥 **Comunidade e Colaboração:** [https://driveflin.org/community.php](https://driveflin.org/community.php)
-
-<p align="center">
-  <img src="assets/screenshots/site-home.webp" alt="Página inicial do site driveflin.org" width="720"/><br/>
-  <em>Site oficial: driveflin.org</em>
-</p>
 
 ---
 
