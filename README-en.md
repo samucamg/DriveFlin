@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img src="assets/DriveFlin.png" alt="DriveFlin Logo" width="320"/>
+  <img src="assets/banner-en.webp" alt="DriveFlin — Your cinema goes with you" width="100%"/>
 </p>
 
 <p align="center">
@@ -39,7 +39,7 @@
 
 **DriveFlin** is a complete, serverless reimplementation of the **Jellyfin** backend, engineered to run natively on **Cloudflare** global edge infrastructure (Workers + D1 SQL + Assets) streaming media directly from **Google Drive** (Personal or Shared/Team Drives).
 
-With DriveFlin, you get all the features of the Jellyfin ecosystem — a modern Netflix-style dark web interface (JellyFlix), smart movie and TV show search, automated TMDB metadata, subtitle and dual audio track selection, Google Cast/Chromecast streaming, and full database backups — with **zero server hosting costs** and worldwide high availability.
+With DriveFlin, you get all the features of the Jellyfin ecosystem — a modern web interface with 3 built-in themes (Órbita, Projetor and Aurora OLED), smart movie and TV show search, automated TMDB metadata, subtitle and dual audio track selection, Google Cast/Chromecast streaming, and full database backups — with **zero server hosting costs** and worldwide high availability.
 
 ---
 
@@ -55,9 +55,11 @@ DriveFlin/ (Repository Root)
 │   ├── sync.ts           (Direct D1 library synchronization logic)
 │   ├── tmdb.ts           (TMDB metadata search, synopses, posters & name cleaning)
 │   ├── backup.ts         (Dual backup and restore routines: Google Drive + D1)
-│   ├── inject.ts         (Web UI injection for Netflix dark theme & custom branding)
+│   ├── inject.ts         (Web UI injection: DriveFlin themes & branding)
 │   └── oauth_page.ts     (Built-in OAuth authentication & token exchange page)
 ├── public/               (Official Jellyfin Web client pre-configured for Workers)
+│   ├── assets/themes/    (DriveFlin theme files: Órbita, Projetor, Aurora OLED)
+│   └── assets/brand/     (DriveFlin logo & branding assets)
 ├── wrangler.toml         (D1 database, Cron Triggers, and Worker config at root)
 ├── package.json          (Worker dependencies and scripts at root)
 ├── tsconfig.json         (TypeScript configuration for Workers)
@@ -80,11 +82,48 @@ DriveFlin/ (Repository Root)
   - 1-click JSON snapshot exports of all tables (Libraries, Items, User Progress, Settings).
   - Dual persistence: automatically saved to the `DriveFlin_Backups` folder in Google Drive and Cloudflare D1.
   - Instant rollback and disaster recovery.
-- 🎨 **Netflix Premium Interface (JellyFlix)**: Official Jellyfin Web client bundled with a cinematic dark theme, modern typography, and high-definition artwork.
+- 🎨 **3 Built-In Themes**: Órbita (night blue and cyan, default), Projetor (warm amber, movie-theater feel) and Aurora OLED (pure black with aqua green). Each person picks a theme on their own device with the palette button, and admins set the default theme in `/setup`.
 - 📺 **Chromecast & Smart TV Streaming**: Fully compatible with the official Jellyfin Google Cast receiver app (`F007D354`), with native `206 Partial Content`, `Range` headers, and open CORS.
 - 🔐 **Name Decryption with Rclone-Crypt**: Native support for encrypted or obfuscated media file and folder names on Google Drive.
 - ⏰ **Automated Hourly Library Sync (Cron Trigger)**: Periodic background synchronization every hour (`0 * * * *`) to index newly uploaded media files.
 - 🔑 **Built-In Google Drive Connection Generator**: Generate your secure Refresh Token in seconds without sharing credentials with third parties at [generator.driveflin.org](https://generator.driveflin.org).
+
+---
+
+## 🎨 Themes
+
+DriveFlin includes three built-in themes for the Jellyfin web interface. Each person picks their own on their device with the palette button at the top of the app; the choice is saved in the browser. Themes apply to Jellyfin Web and to apps that use the server's web client; the native Android TV app does not use them. The theme menu works with keyboard and remote (arrows, Enter, Esc).
+
+<div align="center">
+<table align="center">
+  <tr>
+    <td width="33%" align="center">
+      <img src="assets/screenshots/login-orbita.webp" alt="DriveFlin login screen in the Órbita theme, with night blue and cyan colors" width="100%"/><br>
+      <sub><strong>Órbita</strong> (Orbit): night blue and cyan. Default theme.</sub>
+    </td>
+    <td width="33%" align="center">
+      <img src="assets/screenshots/login-projetor.webp" alt="DriveFlin login screen in the Projetor theme, with warm amber colors" width="100%"/><br>
+      <sub><strong>Projetor</strong> (Projector): warm amber, movie-theater feel.</sub>
+    </td>
+    <td width="33%" align="center">
+      <img src="assets/screenshots/login-aurora.webp" alt="DriveFlin login screen in the Aurora OLED theme, with pure black and aqua green colors" width="100%"/><br>
+      <sub><strong>Aurora OLED</strong>: pure black with aqua green, good for OLED screens.</sub>
+    </td>
+  </tr>
+</table>
+</div>
+
+<p align="center">
+  <img src="assets/screenshots/menu-temas.webp" alt="Theme menu titled Tema do DriveFlin, listing Órbita, Projetor, Aurora OLED and Jellyfin original" width="720"/><br>
+  <sub>Palette button at the top of the app (the "Tema do DriveFlin" menu lists Órbita, Projetor, Aurora OLED and Jellyfin original)</sub>
+</p>
+
+### Changing the default theme
+Admins set the default theme in `/setup` (field "Tema padrão do app", i.e. default app theme). It applies to everyone who has not chosen a theme yet; anyone can still override it on their own device.
+
+<p align="center">
+  <img src="assets/screenshots/setup.webp" alt="DriveFlin /setup page showing libraries, sync and the default app theme option" width="720"/>
+</p>
 
 ---
 
@@ -273,6 +312,11 @@ npx wrangler deploy
 - ⚡ **Technical Differences & Serverless Architecture:** [https://driveflin.org/differences.php](https://driveflin.org/differences.php)
 - ❓ **FAQ & Troubleshooting:** [https://driveflin.org/faq.php](https://driveflin.org/faq.php)
 - 👥 **Community & Collaboration:** [https://driveflin.org/community.php](https://driveflin.org/community.php)
+
+<p align="center">
+  <a href="https://driveflin.org" target="_blank"><img src="assets/screenshots/site-home.webp" alt="Homepage of the DriveFlin official website at driveflin.org" width="720"/></a><br>
+  <sub>Official website: driveflin.org</sub>
+</p>
 
 ---
 

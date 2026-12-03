@@ -105,10 +105,10 @@ const DEFAULT_SESSION_ID = "7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d";
 export function toValidUuid(str: string | null | undefined): string {
   if (!str) return DEFAULT_ADMIN_ID;
   const s = str.trim();
-  if (s === DEFAULT_ADMIN_ID || s === "admin" || s.toLowerCase() === "me" || s === DEFAULT_ADMIN_ID) {
+  if (s === DEFAULT_ADMIN_ID || s === "admin" || s.toLowerCase() === "me") {
     return DEFAULT_ADMIN_ID;
   }
-  if (s === SERVER_ID || s === SERVER_ID) {
+  if (s === SERVER_ID) {
     return SERVER_ID;
   }
   const clean = s.replace(/-/g, "").toLowerCase();
@@ -159,7 +159,23 @@ async function resolveItem(db: D1Database, idOrUuid: string | null | undefined):
   return null;
 }
 
-import { injectScript } from "./inject";
+import { buildInjectScript, isThemeId, THEMES, DEFAULT_THEME } from "./inject";
+
+async function getDefaultTheme(db: D1Database): Promise<string> {
+  try {
+    const row: any = await db.prepare("SELECT Value FROM Config WHERE Key = 'DriveFlinTheme'").first();
+    if (row && isThemeId(row.Value)) return row.Value;
+  } catch {
+    // Config indisponível: usa o tema padrão.
+  }
+  return DEFAULT_THEME;
+}
+
+// CSS antigo do JellyFlix (fixado em um commit de 2022) quebra o Jellyfin Web atual.
+// Remove esses @import de qualquer CustomCss salvo; o restante do CSS do usuário fica.
+function stripLegacyThemeImports(css: string): string {
+  return String(css || "").replace(/@import\s+url\(\s*['"]?https:\/\/cdn\.jsdelivr\.net\/gh\/prayag17\/JellyFlix[^)]*\)\s*;?/gi, "");
+}
 import { oauthHtml } from "./oauth_page";
 
 let schemaReady = false;
@@ -549,13 +565,27 @@ app.get("/web/*", async (c) => {
     const v = c.req.header(h);
     if (v) newHeaders.set(h, v);
   }
-  const response = await fetch(targetUrl, {
-    headers: newHeaders,
-  });
+  // Uma nova tentativa para recursos estáticos (não HTML) em erro de rede ou status 502+.
+  const accept = c.req.header("accept") || "";
+  const retryable = !accept.includes("text/html") && !url.pathname.endsWith("/")
+    && !url.pathname.endsWith(".html") && url.pathname !== "/web";
+  let response: Response;
+  try {
+    response = await fetch(targetUrl, { headers: newHeaders });
+    if (retryable && response.status >= 502) response = await fetch(targetUrl, { headers: newHeaders });
+  } catch (err) {
+    if (!retryable) throw err;
+    response = await fetch(targetUrl, { headers: newHeaders });
+  }
 
-  if (url.pathname.endsWith("index.html")) {
+  // O Jellyfin Web atual abre em /web/ (rota por hash), não em /web/index.html:
+  // injeta em qualquer documento HTML, não só quando o caminho termina em index.html.
+  const isHtml = (response.headers.get("content-type") || "").includes("text/html")
+    || url.pathname.endsWith("index.html") || url.pathname.endsWith("/web/") || url.pathname === "/web";
+  if (response.ok && isHtml) {
     let html = await response.text();
-    html = html.replace("</head>", `${injectScript}</head>`);
+    const theme = await getDefaultTheme(c.env.DB);
+    html = html.replace("</head>", `${buildInjectScript(theme)}</head>`);
     return new Response(html, {
       headers: {
         "Content-Type": "text/html",
@@ -591,31 +621,64 @@ function escapeHtml(v: any): string {
 // Dashboard de Setup Simples (login de administrador via HTTP Basic)
 app.get("/setup", async (c) => {
   const { results } = await c.env.DB.prepare("SELECT * FROM Libraries").all();
-  let html = `<html><head><title>DriveFlin Setup</title><style>body{font-family:sans-serif;padding:20px;background:#141414;color:#fff;}table{width:100%;border-collapse:collapse;margin-bottom:20px;}th,td{border:1px solid #333;padding:10px;text-align:left;}input{padding:5px;}button{padding:8px 15px;background:#e50914;color:white;border:none;cursor:pointer;}</style></head><body>
+  const currentTheme = await getDefaultTheme(c.env.DB);
+  const css = [
+    ":root{color-scheme:dark}*{box-sizing:border-box}",
+    "body{margin:0;padding:24px;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;background:#090b14;color:#e8edf7;line-height:1.5}",
+    "main{max-width:1100px;margin:0 auto}h1{font-size:1.6rem;margin:0 0 20px}h2{font-size:1.2rem;margin:32px 0 12px}",
+    ".table-wrap{overflow-x:auto;margin-bottom:20px;border:1px solid #232a40;border-radius:10px}",
+    "table{width:100%;border-collapse:collapse}th,td{border-bottom:1px solid #232a40;padding:10px 12px;text-align:left;vertical-align:middle;overflow-wrap:break-word}td.code{overflow-wrap:anywhere;font-family:ui-monospace,Consolas,monospace;font-size:.9em}",
+    "th{background:#11162a;color:#9fb0d0;font-weight:600}",
+    "form.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}",
+    "input,select{padding:9px 10px;background:#11162a;color:#e8edf7;border:1px solid #2c3552;border-radius:8px;font:inherit;min-width:0;max-width:100%}",
+    "button{white-space:nowrap;padding:9px 16px;background:#00d2ff;color:#04121a;border:0;border-radius:8px;font:inherit;font-weight:600;cursor:pointer}",
+    "button:hover{background:#5fe3ff}button.danger{background:transparent;color:#ff8a65;border:1px solid #ff6b35}",
+    "button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #00d2ff;outline-offset:2px}",
+    ".muted{color:#9fb0d0}",
+    "@media (max-width:640px){body{padding:14px}form.row input,form.row select,form.row button{width:100%}",
+    "thead{display:none}table,tbody,tr,td{display:block}tr{padding:8px 0;border-bottom:1px solid #232a40}tr:last-child{border-bottom:0}",
+    "td{border:0;padding:6px 14px}td[data-label]::before{content:attr(data-label);display:block;font-size:.75rem;color:#9fb0d0;font-family:system-ui,sans-serif}}",
+  ].join("");
+  let html = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>DriveFlin Setup</title><link rel="icon" href="/assets/brand/favicon.svg" type="image/svg+xml"><style>${css}</style></head><body><main>
     <h1>DriveFlin Library Setup</h1>
-    <table>
-      <tr><th>ID</th><th>Name</th><th>Google Drive Folder ID</th><th>Action</th></tr>`;
+    <div class="table-wrap"><table>
+      <thead><tr><th scope="col">ID</th><th scope="col">Name</th><th scope="col">Google Drive Folder ID</th><th scope="col">Action</th></tr></thead><tbody>`;
 
   results.forEach((lib: any) => {
     html += `<tr>
-      <form method="POST" action="/setup/delete">
-      <td>${escapeHtml(lib.Id)}</td><td>${escapeHtml(lib.Name)}</td><td>${escapeHtml(lib.FolderId)}</td>
-      <td><input type="hidden" name="id" value="${escapeHtml(lib.Id)}"/><button type="submit">Delete</button></td>
-      </form></tr>`;
+      <td class="code" data-label="ID">${escapeHtml(lib.Id)}</td><td data-label="Name">${escapeHtml(lib.Name)}</td><td class="code" data-label="Google Drive Folder ID">${escapeHtml(lib.FolderId)}</td>
+      <td><form method="POST" action="/setup/delete"><input type="hidden" name="id" value="${escapeHtml(lib.Id)}"/><button type="submit" class="danger">Delete</button></form></td>
+      </tr>`;
   });
 
-  html += `</table>
+  html += `</tbody></table></div>
     <h2>Add New Library</h2>
-    <form method="POST" action="/setup/add">
-      <input type="text" name="id" placeholder="ID (e.g. view_filmes_acao)" required />
-      <input type="text" name="name" placeholder="Name (e.g. Filmes de Ação)" required />
-      <input type="text" name="folderId" placeholder="Google Drive Folder ID" required />
+    <form class="row" method="POST" action="/setup/add">
+      <input type="text" name="id" placeholder="ID (e.g. view_filmes_acao)" aria-label="ID" required />
+      <input type="text" name="name" placeholder="Name (e.g. Filmes de Ação)" aria-label="Name" required />
+      <input type="text" name="folderId" placeholder="Google Drive Folder ID" aria-label="Google Drive Folder ID" required />
       <button type="submit">Add Library</button>
     </form>
-    <br/><br/>
-    <form method="POST" action="/sync"><button type="submit">Run Sync Now</button></form>
-    </body></html>`;
+    <h2>Sync</h2>
+    <form class="row" method="POST" action="/sync"><button type="submit">Run Sync Now</button></form>
+    <h2>Tema padrão do app</h2>
+    <p class="muted">Vale para quem ainda não escolheu um tema no próprio aparelho (botão de paleta no topo do app).</p>
+    <form class="row" method="POST" action="/setup/theme">
+      <select name="theme" aria-label="Tema padrão do app">${THEMES.map((t) => `<option value="${t.id}"${t.id === currentTheme ? " selected" : ""}>${escapeHtml(t.name)} — ${escapeHtml(t.desc)}</option>`).join("")}</select>
+      <button type="submit">Salvar tema</button>
+    </form>
+    </main></body></html>`;
   return c.html(html);
+});
+
+app.post("/setup/theme", async (c) => {
+  const body = await c.req.parseBody();
+  const theme = String(body.theme || "");
+  if (!isThemeId(theme)) return c.text("Tema inválido", 400);
+  await c.env.DB.prepare(
+    "INSERT INTO Config (Key, Value) VALUES ('DriveFlinTheme', ?) ON CONFLICT(Key) DO UPDATE SET Value = excluded.Value",
+  ).bind(theme).run();
+  return c.redirect("/setup");
 });
 
 app.post("/setup/add", async (c) => {
@@ -723,31 +786,8 @@ app.get("/socket/*", (c) => {
 // Web UI Requirements & Administration
 const defaultBrandingConfig = {
   LoginDisclaimer: "",
-  CustomCss: `@import url('https://cdn.jsdelivr.net/gh/prayag17/JellyFlix@27be594f693204fc6f025502165c7a09a0dfa28e/default.css');
-@import url('https://cdn.jsdelivr.net/gh/prayag17/JellyFlix@27be594f693204fc6f025502165c7a09a0dfa28e/addons/Logo.css');
-
-:root {
-  --accent: #E50914 !important;
-  --accent-hover: #b80710 !important;
-  --theme-primary-color: #E50914 !important;
-  --primary-accent-color: #E50914 !important;
-}
-.skinHeader, .mainDrawer {
-  background-color: rgba(20, 20, 20, 0.95) !important;
-}
-.cardBox {
-  border-radius: 4px;
-  overflow: hidden;
-  transition: transform 0.22s ease, box-shadow 0.22s ease;
-}
-.card:hover .cardBox {
-  transform: scale(1.04);
-  box-shadow: 0 8px 24px rgba(0,0,0,0.8);
-  z-index: 10;
-}
-.badge-count {
-  background: #E50914 !important;
-}`,
+  // Vazio: os temas do DriveFlin vêm de /assets/themes/driveflin-themes.css (injetado em /web).
+  CustomCss: "",
 };
 
 app.get("/Branding/Configuration", async (c) => {
@@ -776,7 +816,7 @@ app.get("/Branding/Css", async (c) => {
     const row: any = await c.env.DB.prepare("SELECT Value FROM Config WHERE Key = 'BrandingConfig'").first();
     if (row && row.Value) {
       const parsed = JSON.parse(row.Value);
-      if (parsed.CustomCss !== undefined) css = parsed.CustomCss;
+      if (parsed.CustomCss !== undefined) css = stripLegacyThemeImports(parsed.CustomCss);
     }
   } catch (e) {}
   return c.text(css, 200, { "Content-Type": "text/css" });
@@ -788,7 +828,7 @@ app.get("/Branding/Css.css", async (c) => {
     const row: any = await c.env.DB.prepare("SELECT Value FROM Config WHERE Key = 'BrandingConfig'").first();
     if (row && row.Value) {
       const parsed = JSON.parse(row.Value);
-      if (parsed.CustomCss !== undefined) css = parsed.CustomCss;
+      if (parsed.CustomCss !== undefined) css = stripLegacyThemeImports(parsed.CustomCss);
     }
   } catch (e) {}
   return c.text(css, 200, { "Content-Type": "text/css" });
@@ -1849,9 +1889,9 @@ app.post("/Library/VirtualFolders", async (c) => {
 
     // Trigger background sync for the new library
     try {
-      c.executionCtx?.waitUntil(runSync(c.env));
-    } catch (e) {
-      runSync(c.env);
+      c.executionCtx.waitUntil(runSync(c.env));
+    } catch {
+      void runSync(c.env);
     }
 
     return c.body(null, 204);
@@ -1912,7 +1952,7 @@ app.post("/Library/VirtualFolders/Paths", async (c) => {
         "INSERT OR REPLACE INTO Libraries (Id, Name, FolderId, CollectionType, Uuid) VALUES (?, ?, ?, ?, ?)"
       ).bind(id, name, folderId, type, toValidUuid(id)).run();
     }
-    try { c.executionCtx?.waitUntil(runSync(c.env)); } catch (e) { runSync(c.env); }
+    try { c.executionCtx.waitUntil(runSync(c.env)); } catch { void runSync(c.env); }
   }
   return c.body(null, 204);
 });
@@ -1932,17 +1972,17 @@ app.delete("/Library/VirtualFolders", async (c) => {
 });
 
 app.post("/Library/Refresh", async (c) => {
-  try { c.executionCtx?.waitUntil(runSync(c.env)); } catch (e) { runSync(c.env); }
+  try { c.executionCtx.waitUntil(runSync(c.env)); } catch { void runSync(c.env); }
   return c.body(null, 204);
 });
 
 app.post("/Items/Root/Refresh", async (c) => {
-  try { c.executionCtx?.waitUntil(runSync(c.env)); } catch (e) { runSync(c.env); }
+  try { c.executionCtx.waitUntil(runSync(c.env)); } catch { void runSync(c.env); }
   return c.body(null, 204);
 });
 
 app.post("/Items/:id/Refresh", async (c) => {
-  try { c.executionCtx?.waitUntil(runSync(c.env)); } catch (e) { runSync(c.env); }
+  try { c.executionCtx.waitUntil(runSync(c.env)); } catch { void runSync(c.env); }
   return c.body(null, 204);
 });
 

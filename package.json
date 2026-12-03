@@ -5,7 +5,9 @@
   "main": "src/index.ts",
   "scripts": {
     "dev": "wrangler dev",
-    "deploy": "wrangler deploy --keep-vars"
+    "deploy": "wrangler deploy --keep-vars",
+    "typecheck": "tsc --noEmit",
+    "lint": "oxlint src"
   },
   "keywords": [
     "jellyfin",
@@ -22,6 +24,7 @@
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20260908.1",
+    "oxlint": "^1.96.0",
     "typescript": "^7.0.2",
     "wrangler": "^4.130.0"
   }
