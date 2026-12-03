@@ -97,7 +97,8 @@ export function buildInjectScript(serverDefault: string): string {
           case 'Home': ev.preventDefault(); focusItem(list, 0); break;
           case 'End': ev.preventDefault(); focusItem(list, list.length - 1); break;
           case 'Escape': ev.preventDefault(); ev.stopPropagation(); closeMenu(true); break;
-          case 'Tab': closeMenu(false); break;
+          // Devolve o foco ao botão; o Tab segue dali para o próximo controle do cabeçalho.
+          case 'Tab': closeMenu(true); break;
         }
       });
       document.body.appendChild(menu);
