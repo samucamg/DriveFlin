@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img src="assets/DriveFlin.png" alt="DriveFlin Logo" width="320"/>
+  <img src="assets/banner-pt.webp" alt="DriveFlin — Seu cinema vai com você" width="100%"/>
 </p>
 
 <p align="center">
@@ -39,7 +39,7 @@
 
 **DriveFlin** é uma implementação completa e serverless do backend do **Jellyfin**, projetada para rodar nativamente sobre a infraestrutura global da **Cloudflare** (Workers + D1 SQL + Assets) consumindo arquivos de mídia diretamente do **Google Drive** (Pessoal ou Shared/Team Drives).
 
-Com o DriveFlin, você tem todos os recursos do ecossistema Jellyfin — interface web moderna com tema Netflix (JellyFlix), busca inteligente de filmes e séries, metadados automáticos do TMDB, suporte a legendas e dual áudio, transmissão para Chromecast e recuperação de backups — com **custo zero de servidor** e alta disponibilidade mundial.
+Com o DriveFlin, você tem todos os recursos do ecossistema Jellyfin — interface web moderna com 3 temas próprios (Órbita, Projetor e Aurora OLED), busca inteligente de filmes e séries, metadados automáticos do TMDB, suporte a legendas e dual áudio, transmissão para Chromecast e recuperação de backups — com **custo zero de servidor** e alta disponibilidade mundial.
 
 ---
 
@@ -58,6 +58,8 @@ DriveFlin/ (Raiz do repositório)
 │   ├── inject.ts         (Injeção de scripts e customizações na Web UI)
 │   └── oauth_page.ts     (Página interna de autenticação OAuth)
 ├── public/               (Interface Web oficial do Jellyfin pronta para o Worker)
+│   ├── assets/themes/    (Temas DriveFlin: Órbita, Projetor e Aurora OLED)
+│   └── assets/brand/     (Logo e marca do DriveFlin)
 ├── wrangler.toml         (Configuração D1, Cron Triggers e Worker na raiz)
 ├── package.json          (Dependências e scripts do Worker na raiz)
 ├── tsconfig.json         (Configuração TypeScript para Workers)
@@ -80,11 +82,45 @@ DriveFlin/ (Raiz do repositório)
   - Exportação em 1 clique de todas as tabelas (Bibliotecas, Itens, Progresso e Configurações).
   - Salva os backups na pasta `DriveFlin_Backups` do seu Google Drive e na tabela interna do Cloudflare D1.
   - Restauração instantânea para fácil migração.
-- 🎨 **Interface Netflix Premium (JellyFlix)**: Jellyfin Web oficial pré-configurado com tema escuro estilo Netflix, fontes modernas e cartazes em alta definição.
+- 🎨 **3 Temas Próprios + Logo Nova**: Órbita, Projetor e Aurora OLED no Jellyfin Web. Cada pessoa escolhe o tema no próprio aparelho, e o administrador define o tema padrão em `/setup`.
 - 📺 **Transmissão para Chromecast & Smart TVs**: Compatível com o app oficial do Jellyfin para Google Cast (`F007D354`), suporte a `206 Partial Content`, cabeçalhos `Range` e CORS aberto.
 - 🔐 **Descriptografia de Nomes via Rclone-Crypt**: Suporte a nomes de arquivos ofuscados ou criptografados via Rclone no Google Drive.
 - ⏰ **Tarefas Agendadas Automáticas (Cron Trigger)**: Sincronização periódica a cada hora (`0 * * * *`) para indexar novos arquivos adicionados ao Google Drive.
 - 🔑 **Gerador de Conexão Google Drive Embutido**: Obtenha seu Refresh Token de forma 100% segura e privada pelo [generator.driveflin.org](https://generator.driveflin.org).
+
+---
+
+## 🎨 Temas
+
+O DriveFlin traz 3 temas próprios para a interface web do Jellyfin. Cada pessoa escolhe o seu no botão de paleta, no topo do app.
+
+<div align="center">
+<table>
+  <tr>
+    <td width="33%" align="center"><img src="assets/screenshots/login-orbita.webp" alt="Tela de login no tema Órbita, em azul-noite e ciano" width="100%"/><br/><strong>Órbita</strong><br/>Azul-noite e ciano (padrão)</td>
+    <td width="33%" align="center"><img src="assets/screenshots/login-projetor.webp" alt="Tela de login no tema Projetor, em âmbar quente" width="100%"/><br/><strong>Projetor</strong><br/>Âmbar quente, sala de cinema</td>
+    <td width="33%" align="center"><img src="assets/screenshots/login-aurora.webp" alt="Tela de login no tema Aurora OLED, em preto puro e verde-água" width="100%"/><br/><strong>Aurora OLED</strong><br/>Preto puro e verde-água, ideal para telas OLED</td>
+  </tr>
+</table>
+</div>
+
+<p align="center">
+  <img src="assets/screenshots/menu-temas.webp" alt="Menu Tema do DriveFlin aberto, com as opções Órbita, Projetor, Aurora OLED e Jellyfin original" width="720"/><br/>
+  <em>Botão de paleta no topo do app</em>
+</p>
+
+O menu também traz a opção **Jellyfin original**, que volta às cores padrão do Jellyfin. O menu funciona com teclado e controle (setas, Enter e Esc).
+
+**Como mudar o tema padrão**
+1. Acesse `/setup` como administrador e vá em **Tema padrão do app**.
+2. Escolha o tema. Ele vale para quem ainda não escolheu um tema no próprio aparelho.
+
+<p align="center">
+  <img src="assets/screenshots/setup.webp" alt="Página de setup com bibliotecas, sincronização e Tema padrão do app" width="720"/>
+</p>
+
+> [!NOTE]
+> Os temas valem no Jellyfin Web e nos apps que usam o Web do servidor. O app nativo de Android TV não usa esses temas.
 
 ---
 
@@ -273,6 +309,11 @@ npx wrangler deploy
 - ⚡ **Comparativo Técnico e Serverless:** [https://driveflin.org/differences.php](https://driveflin.org/differences.php)
 - ❓ **FAQ e Resolução de Problemas:** [https://driveflin.org/faq.php](https://driveflin.org/faq.php)
 - 👥 **Comunidade e Colaboração:** [https://driveflin.org/community.php](https://driveflin.org/community.php)
+
+<p align="center">
+  <img src="assets/screenshots/site-home.webp" alt="Página inicial do site driveflin.org" width="720"/><br/>
+  <em>Site oficial: driveflin.org</em>
+</p>
 
 ---
 

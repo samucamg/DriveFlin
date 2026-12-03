@@ -1,0 +1,414 @@
+/* ==========================================================================
+   DriveFlin — temas do Jellyfin Web
+   Três temas próprios + "Jellyfin original". Selecionados pelo atributo
+   html[data-df-theme] (gravado pelo script injetado em /web).
+
+   Regra de ouro: estes temas mudam COR, SUPERFÍCIE e FUNDO. Nunca mexem em
+   tamanho, posição, display ou grid dos componentes do Jellyfin — foi isso que
+   quebrava o tema antigo (JellyFlix fixado em um commit de 2022 por cima de um
+   Jellyfin Web atual).
+   ========================================================================== */
+
+/* ---------- Paletas ---------- */
+html[data-df-theme="orbita"] {
+  --df-bg: #090b14;
+  --df-bg-img: url("/assets/themes/orbita.webp");
+  --df-surface: rgba(20, 26, 46, 0.72);
+  --df-surface-solid: #121829;
+  --df-surface-hover: rgba(36, 46, 78, 0.85);
+  --df-border: rgba(140, 170, 255, 0.14);
+  --df-text: #eef3fb;
+  --df-text-dim: #a5b0c8;
+  --df-accent: #00d2ff;
+  --df-accent-2: #7c3aed;
+  --df-accent-text: #04121a;
+  --df-glow: rgba(0, 210, 255, 0.35);
+  --df-header: rgba(9, 11, 20, 0.78);
+}
+
+html[data-df-theme="projetor"] {
+  --df-bg: #0e0a08;
+  --df-bg-img: url("/assets/themes/projetor.webp");
+  --df-surface: rgba(34, 24, 19, 0.74);
+  --df-surface-solid: #1d1410;
+  --df-surface-hover: rgba(58, 38, 26, 0.88);
+  --df-border: rgba(255, 180, 110, 0.14);
+  --df-text: #f8efe6;
+  --df-text-dim: #c4ad98;
+  --df-accent: #ff9a3d;
+  --df-accent-2: #c2410c;
+  --df-accent-text: #1c0d02;
+  --df-glow: rgba(255, 154, 61, 0.35);
+  --df-header: rgba(14, 10, 8, 0.8);
+}
+
+html[data-df-theme="aurora"] {
+  --df-bg: #000000;
+  --df-bg-img: url("/assets/themes/aurora.webp");
+  --df-surface: rgba(10, 18, 16, 0.78);
+  --df-surface-solid: #0a1210;
+  --df-surface-hover: rgba(20, 40, 34, 0.9);
+  --df-border: rgba(80, 230, 170, 0.14);
+  --df-text: #ecfbf5;
+  --df-text-dim: #9cbdb1;
+  --df-accent: #34e0a1;
+  --df-accent-2: #1bc4c9;
+  --df-accent-text: #02140d;
+  --df-glow: rgba(52, 224, 161, 0.32);
+  --df-header: rgba(0, 0, 0, 0.82);
+}
+
+/* Todas as regras abaixo valem só para os 3 temas (nunca para "padrao"). */
+
+/* ---------- Fundo ---------- */
+html[data-df-theme="orbita"] body,
+html[data-df-theme="projetor"] body,
+html[data-df-theme="aurora"] body {
+  background-color: var(--df-bg) !important;
+  color: var(--df-text);
+}
+
+:is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .backgroundContainer:not(.withBackdrop) {
+  background-color: var(--df-bg) !important;
+  background-image:
+    linear-gradient(180deg, rgba(0, 0, 0, 0) 0%, var(--df-bg) 92%),
+    var(--df-bg-img) !important;
+  background-size: cover !important;
+  background-position: center top !important;
+  background-repeat: no-repeat !important;
+}
+
+/* Com backdrop do filme/série: escurece de forma uniforme para manter leitura. */
+:is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .backgroundContainer.withBackdrop {
+  background-color: color-mix(in srgb, var(--df-bg) 78%, transparent) !important;
+}
+
+/* ---------- Cabeçalho e menu lateral ---------- */
+/* Barra nova (MUI): leve véu para legibilidade, sem fundo sólido sobre os backdrops */
+:is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .MuiAppBar-root {
+  background-image: linear-gradient(180deg, var(--df-header) 0%, transparent 100%) !important;
+}
+
+:is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .skinHeader.semiTransparent,
+:is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .skinHeader-withBackground,
+:is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .skinHeader-blurred {
+  background-color: var(--df-header) !important;
+  -webkit-backdrop-filter: blur(14px) saturate(140%) !important;
+  backdrop-filter: blur(14px) saturate(140%) !important;
+  border-bottom: 1px solid var(--df-border);
+}
+
+:is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .mainDrawer {
+  background-color: var(--df-surface-solid) !important;
+  border-right: 1px solid var(--df-border);
+}
+
+:is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .navMenuOption:hover {
+  background-color: var(--df-surface-hover) !important;
+}
+
+:is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .navMenuOption-selected {
+  background-color: color-mix(in srgb, var(--df-accent) 16%, transparent) !important;
+  color: var(--df-accent) !important;
+  box-shadow: inset 3px 0 0 var(--df-accent);
+}
+
+/* Abas (Início / Favoritos / ...) */
+:is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .emby-tab-button-active,
+:is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .emby-tab-button-active .emby-button-foreground {
+  color: var(--df-accent) !important;
+}
+
+/* ---------- Cartazes ---------- */
+:is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .cardContent,
+:is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .cardImageContainer {
+  border-radius: 10px;
+}
+
+:is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .cardScalable {
+  border-radius: 10px;
+  transition: box-shadow 0.2s ease;
+}
+
+/* Só sombra/realce no foco: sem transform, para não desalinhar fileiras nem a navegação por controle remoto. */
+:is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .card:hover .cardScalable,
+:is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .card:focus .cardScalable,
+:is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .card.show-focus:focus .cardScalable {
+  box-shadow: 0 0 0 2px var(--df-accent), 0 10px 28px var(--df-glow) !important;
+}
+
+:is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .cardText-secondary,
+:is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .secondaryText,
+:is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .fieldDescription {
+  color: var(--df-text-dim) !important;
+}
+
+:is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .cardOverlayButton:hover,
+:is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .itemProgressBarForeground,
+:is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .countIndicator,
+:is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .playedIndicator {
+  background-color: var(--df-accent) !important;
+  color: var(--df-accent-text) !important;
+}
+
+/* ---------- Botões ---------- */
+:is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .button-submit,
+:is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .emby-button.raised.button-submit,
+:is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .raised-accent {
+  background: var(--df-accent) !important;
+  color: var(--df-accent-text) !important;
+  font-weight: 600;
+}
+
+:is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .button-submit:hover,
+:is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .raised-accent:hover {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--df-accent) 30%, transparent) !important;
+}
+
+:is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .emby-button.raised:not(.button-submit):not(.raised-accent) {
+  background-color: var(--df-surface) !important;
+  color: var(--df-text) !important;
+  border: 1px solid var(--df-border);
+}
+
+/* Botões redondos da página de detalhes (play, favorito, etc.) */
+:is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .detailButton:hover .detailButton-content,
+:is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .btnPlay .detailButton-content {
+  color: var(--df-accent) !important;
+}
+
+:is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .button-link,
+:is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) a.button-link {
+  color: var(--df-accent) !important;
+}
+
+/* ---------- Formulários ---------- */
+:is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .emby-input,
+:is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .emby-textarea,
+:is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .emby-select-withcolor {
+  background-color: var(--df-surface-solid) !important;
+  color: var(--df-text) !important;
+  border: 1px solid var(--df-border) !important;
+  border-radius: 8px;
+}
+
+:is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .emby-input:focus,
+:is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .emby-textarea:focus,
+:is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .emby-select-withcolor:focus {
+  border-color: var(--df-accent) !important;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--df-accent) 30%, transparent);
+}
+
+:is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .inputLabelFocused,
+:is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .selectLabelFocused,
+:is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .textareaLabelFocused {
+  color: var(--df-accent) !important;
+}
+
+:is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .emby-checkbox:checked + span + .checkboxOutline,
+:is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .emby-checkbox:focus:not(:checked) + span + .checkboxOutline {
+  background-color: var(--df-accent) !important;
+  border-color: var(--df-accent) !important;
+}
+
+/* ---------- Diálogos, menus, listas ---------- */
+:is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .dialog,
+:is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .actionSheet,
+:is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .formDialogHeader,
+:is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .formDialogFooter {
+  background-color: var(--df-surface-solid) !important;
+  color: var(--df-text) !important;
+}
+
+:is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .dialog {
+  border: 1px solid var(--df-border);
+}
+
+:is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .actionSheetMenuItem:hover,
+:is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .listItem-button:hover,
+:is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .listItem:focus {
+  background-color: var(--df-surface-hover) !important;
+}
+
+:is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .paperList,
+:is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .visualCardBox {
+  background-color: var(--df-surface) !important;
+  border-radius: 10px;
+}
+
+:is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .toast {
+  background-color: var(--df-surface-solid) !important;
+  color: var(--df-text) !important;
+  border-left: 3px solid var(--df-accent);
+}
+
+/* ---------- Player ---------- */
+:is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .mdl-slider-background-lower,
+:is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .sliderBubble {
+  background-color: var(--df-accent) !important;
+}
+
+:is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .sliderBubble {
+  color: var(--df-accent-text) !important;
+}
+
+:is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .mdl-slider::-webkit-slider-thumb {
+  background: var(--df-accent) !important;
+}
+
+:is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .mdl-slider::-moz-range-thumb {
+  background: var(--df-accent) !important;
+}
+
+/* ---------- Detalhes / títulos ---------- */
+:is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .sectionTitle a:hover,
+:is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .itemName a:hover {
+  color: var(--df-accent) !important;
+}
+
+:is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .starIcon,
+:is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .mediaInfoCriticRating {
+  color: var(--df-accent);
+}
+
+
+/* ---------- Jellyfin moderno (MUI, layout padrão no 12.x) ----------
+   As cores vêm de variáveis --jf-palette-* emitidas sob html[data-theme].
+   Sobrescrever as variáveis recolore barra, menu lateral, botões, campos, foco
+   e toasts sem tocar no layout. *Channel = "R G B" (o MUI usa para transparência). */
+html[data-df-theme="orbita"][data-theme] {
+  --jf-palette-primary-main: #00d2ff !important; --jf-palette-primary-mainChannel: 0 210 255 !important;
+  --jf-palette-primary-dark: #00a6cc !important; --jf-palette-primary-light: #5ee3ff !important;
+  --jf-palette-primary-contrastText: #04121a !important;
+  --jf-palette-secondary-main: #7c3aed !important; --jf-palette-secondary-mainChannel: 124 58 237 !important;
+  --jf-palette-background-default: #090b14 !important; --jf-palette-background-defaultChannel: 9 11 20 !important;
+  --jf-palette-background-paper: #121829 !important; --jf-palette-background-paperChannel: 18 24 41 !important;
+  --jf-palette-text-primary: #eef3fb !important; --jf-palette-text-secondary: #a5b0c8 !important;
+  --jf-palette-divider: rgba(140, 170, 255, 0.14) !important;
+  --jf-palette-AppBar-defaultBg: #090b14 !important;
+  --jf-palette-FilledInput-bg: rgba(140, 170, 255, 0.08) !important;
+  --jf-palette-SnackbarContent-bg: #121829 !important;
+}
+html[data-df-theme="projetor"][data-theme] {
+  --jf-palette-primary-main: #ff9a3d !important; --jf-palette-primary-mainChannel: 255 154 61 !important;
+  --jf-palette-primary-dark: #e07a1f !important; --jf-palette-primary-light: #ffb870 !important;
+  --jf-palette-primary-contrastText: #1c0d02 !important;
+  --jf-palette-secondary-main: #c2410c !important; --jf-palette-secondary-mainChannel: 194 65 12 !important;
+  --jf-palette-background-default: #0e0a08 !important; --jf-palette-background-defaultChannel: 14 10 8 !important;
+  --jf-palette-background-paper: #1d1410 !important; --jf-palette-background-paperChannel: 29 20 16 !important;
+  --jf-palette-text-primary: #f8efe6 !important; --jf-palette-text-secondary: #c4ad98 !important;
+  --jf-palette-divider: rgba(255, 180, 110, 0.14) !important;
+  --jf-palette-AppBar-defaultBg: #0e0a08 !important;
+  --jf-palette-FilledInput-bg: rgba(255, 180, 110, 0.08) !important;
+  --jf-palette-SnackbarContent-bg: #1d1410 !important;
+}
+html[data-df-theme="aurora"][data-theme] {
+  --jf-palette-primary-main: #34e0a1 !important; --jf-palette-primary-mainChannel: 52 224 161 !important;
+  --jf-palette-primary-dark: #1fb880 !important; --jf-palette-primary-light: #6ff0c0 !important;
+  --jf-palette-primary-contrastText: #02140d !important;
+  --jf-palette-secondary-main: #1bc4c9 !important; --jf-palette-secondary-mainChannel: 27 196 201 !important;
+  --jf-palette-background-default: #000000 !important; --jf-palette-background-defaultChannel: 0 0 0 !important;
+  --jf-palette-background-paper: #0a1210 !important; --jf-palette-background-paperChannel: 10 18 16 !important;
+  --jf-palette-text-primary: #ecfbf5 !important; --jf-palette-text-secondary: #9cbdb1 !important;
+  --jf-palette-divider: rgba(80, 230, 170, 0.14) !important;
+  --jf-palette-AppBar-defaultBg: #000000 !important;
+  --jf-palette-FilledInput-bg: rgba(80, 230, 170, 0.08) !important;
+  --jf-palette-SnackbarContent-bg: #0a1210 !important;
+}
+
+:is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .MuiDrawer-paper { border-right: 1px solid var(--df-border); }
+:is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .MuiListItemButton-root.Mui-selected { box-shadow: inset 3px 0 0 var(--df-accent); }
+:is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .MuiLinearProgress-bar { background-color: var(--df-accent) !important; }
+:is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .MuiMenu-paper { border: 1px solid var(--df-border); }
+
+/* Barras de rolagem acompanham o tema */
+:is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) * { scrollbar-color: color-mix(in srgb, var(--df-accent) 35%, #333) var(--df-bg); }
+
+/* ---------- Seletor de tema (botão injetado no cabeçalho) ---------- */
+#dfThemeMenu {
+  position: fixed;
+  z-index: 100000;
+  min-width: 230px;
+  padding: 6px;
+  border-radius: 12px;
+  background: #111522;
+  color: #eef3fb;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.6);
+  font-family: inherit;
+}
+
+#dfThemeMenu[hidden] { display: none; }
+
+#dfThemeMenu .df-theme-title {
+  padding: 8px 10px 6px;
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  opacity: 0.6;
+}
+
+#dfThemeMenu button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+
+#dfThemeMenu button:hover,
+#dfThemeMenu button:focus-visible { background: rgba(255, 255, 255, 0.08); outline: 2px solid var(--df-accent, #00d2ff); outline-offset: 2px; }
+
+#dfThemeMenu button[aria-checked="true"] { background: rgba(255, 255, 255, 0.12); }
+
+#dfThemeMenu .df-swatch {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.25);
+}
+
+#dfThemeMenu .df-check { margin-left: auto; opacity: 0; }
+#dfThemeMenu button[aria-checked="true"] .df-check { opacity: 1; }
+
+@media (prefers-reduced-motion: reduce) {
+  :is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .cardScalable { transition: none; }
+}
+
+/* ---------- Marca DriveFlin (vale para todos os temas, inclusive "padrao") ---------- */
+.pageTitleWithDefaultLogo {
+  background-image: url("/assets/brand/logo-wordmark.svg") !important;
+  background-size: contain !important;
+  background-position: left center !important;
+  background-repeat: no-repeat !important;
+}
+
+/* Barra nova (MUI, Jellyfin 10.11): ícone do topo esquerdo */
+.MuiAppBar-root img[src*="icon-transparent"] {
+  content: url("/assets/brand/logo-mark.svg");
+  width: 1.75em !important;
+  height: auto !important;
+  max-width: none !important;
+  max-height: none !important;
+}
+
+/* Botão de tema (funciona na barra MUI e na antiga) */
+.df-theme-btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 40px; height: 40px; padding: 8px; margin: 0 2px;
+  border: 0; border-radius: 50%;
+  background: transparent; color: inherit; cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+.df-theme-btn:hover, .df-theme-btn:focus-visible { background-color: rgba(255, 255, 255, 0.1); }
+.df-theme-btn:focus-visible { outline: 2px solid var(--df-accent, #00d2ff); outline-offset: 2px; }
+.df-theme-btn svg { width: 24px; height: 24px; display: block; }
