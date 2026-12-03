@@ -23,7 +23,7 @@ export function buildInjectScript(serverDefault: string): string {
   // JSON.stringify + troca de "<" impede fechar o <script> com dados.
   const themesJson = JSON.stringify(THEMES.map((t) => ({ id: t.id, name: t.name, desc: t.desc, swatch: t.swatch }))).replace(/</g, "\\u003c");
   return `
-<link rel="stylesheet" href="/assets/themes/driveflin-themes.css?v=6">
+<link rel="stylesheet" href="/assets/themes/driveflin-themes.css?v=7">
 <link rel="icon" type="image/svg+xml" href="/assets/brand/favicon.svg">
 <link rel="apple-touch-icon" href="/assets/brand/touchicon.png">
 <script>
