@@ -29,6 +29,10 @@
   <a href="https://driveflin.org" target="_blank"><strong>🌐 Official Website and Documentation: driveflin.org</strong></a>
 </p>
 
+<p align="center">
+  🆓 <strong>Free Open-Source Edition</strong> &nbsp;|&nbsp; 💎 <a href="https://github.com/samucamg/CineStream"><strong>Need Telegram MTProto, local folders, TTS book reader &amp; commercial dashboard? Check out CineStream</strong></a> (<a href="https://tutoria.br5.com.br/produtos/cinestream"><strong>Plans</strong></a>)
+</p>
+
 ---
 
 ## 📌 Overview
@@ -350,6 +354,22 @@ npx wrangler deploy
 
 - **Direct Play / Direct Stream Only**: Serverless edge environments (Cloudflare Workers / V8 Isolates) do not support binary executables like `ffmpeg` or dedicated GPUs. Therefore, **real-time server-side video transcoding is not supported**. Playback relies on the client device or web browser natively decoding the media formats (`H.264`, `AAC`, `MP3`, etc.).
 - **C# (.NET) Plugins Not Supported**: Traditional Jellyfin plugins compiled as .NET DLLs are not supported, as DriveFlin's engine runs entirely on TypeScript/JavaScript inside V8 Isolates.
+
+---
+
+## 💎 Full Commercial Alternative: CineStream
+
+Looking for a **commercial self-hosted edition** supporting **Telegram MTProto**, **local server folders**, **e-book reader with neural TTS voice**, **subscriptions/invites management**, **AI Helper (AES-256-GCM vault)**, and a **lifetime per-domain license**?
+
+| Feature | 🆓 **DriveFlin** (This Repo · Free) | 💎 [**CineStream**](https://github.com/samucamg/CineStream) (Commercial) |
+| :--- | :--- | :--- |
+| **License & Model** | Free · Open Source (MIT) | Commercial · Lifetime license per domain |
+| **Infrastructure** | Serverless (Cloudflare Workers + D1) | Self-hosted server (Docker / VPS / Linux / Windows) |
+| **Media Sources** | Google Drive | **Telegram MTProto + Google Drive + Local Folders** |
+| **Book Reader** | — | **EPUB, PDF, MOBI, CBZ with TTS Voice** |
+| **Admin & AI** | `/setup` panel + TMDB | **Full Admin Panel + Subscriptions + TMDB Queue + AI Helper** |
+
+👉 [**CineStream Showcase Repository**](https://github.com/samucamg/CineStream) · [**View commercial plans & licensing**](https://tutoria.br5.com.br/produtos/cinestream)
 
 ---
 

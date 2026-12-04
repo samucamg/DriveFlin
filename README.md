@@ -29,6 +29,10 @@
   <a href="https://driveflin.org" target="_blank"><strong>🌐 Website e Documentação Oficial: driveflin.org</strong></a>
 </p>
 
+<p align="center">
+  🆓 <strong>Edição Gratuita (Open Source)</strong> &nbsp;|&nbsp; 💎 <a href="https://github.com/samucamg/CineStream"><strong>Precisa de Telegram, pastas locais, leitor com voz TTS e painel comercial? Conheça o CineStream</strong></a> (<a href="https://tutoria.br5.com.br/produtos/cinestream"><strong>Planos</strong></a>)
+</p>
+
 ---
 
 ## 📌 Visão Geral / Overview
@@ -333,6 +337,22 @@ npx wrangler deploy
 
 - **Apenas Direct Play / Direct Stream**: O ambiente serverless de borda (Cloudflare Workers / V8 Isolates) não possui suporte a execução de binários locais como `ffmpeg` nem placas de vídeo dedicadas. Portanto, **não há transcodificação de vídeo em tempo real**. A reprodução depende da capacidade do navegador ou dispositivo do usuário decodificar diretamente os formatos de mídia (`H.264`, `AAC`, `MP3`, etc.).
 - **Plugins Jellyfin em C# (.NET)**: Plugins tradicionais compilados em DLLs .NET não são suportados, pois o backend roda inteiramente em TypeScript/JavaScript na V8.
+
+---
+
+## 💎 Alternativa Comercial Completa: CineStream
+
+Procurando uma solução **auto-hospedada comercial (paga)** com suporte a **Telegram MTProto**, **pastas locais**, **leitor de e-books com voz neural (TTS)**, **gestão de assinaturas/convites**, **Helper de IA (cofre AES-256-GCM)** e **licença vitalícia por domínio**?
+
+| Recurso | 🆓 **DriveFlin** (Este Repositório · Grátis) | 💎 [**CineStream**](https://github.com/samucamg/CineStream) (Comercial) |
+| :--- | :--- | :--- |
+| **Modelo & Código** | Gratuito · Open Source (MIT) | Comercial · Licença vitalícia por domínio |
+| **Infraestrutura** | Serverless (Cloudflare Workers + D1) | Servidor próprio (Docker / VPS / Linux / Windows) |
+| **Origens de Mídia** | Google Drive | **Telegram MTProto + Google Drive + Pastas Locais** |
+| **Leitor de Livros** | — | **EPUB, PDF, MOBI, CBZ com Voz TTS** |
+| **Gestão & IA** | Painel `/setup` + TMDB | **Painel Admin + Assinaturas/PIX + Fila TMDB + Helper de IA** |
+
+👉 [**Repositório vitrine do CineStream**](https://github.com/samucamg/CineStream) · [**Ver planos e licença comercial**](https://tutoria.br5.com.br/produtos/cinestream)
 
 ---
 
