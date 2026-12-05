@@ -1,0 +1,200 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540" width="960" height="540">
+  <defs>
+    <radialGradient id="bgGlow" cx="50%" cy="50%" r="75%">
+      <stop offset="0%" stop-color="#0c1427" />
+      <stop offset="60%" stop-color="#060912" />
+      <stop offset="100%" stop-color="#03050a" />
+    </radialGradient>
+    <radialGradient id="centerGlow" cx="50%" cy="52%" r="48%">
+      <stop offset="0%" stop-color="rgba(0, 229, 255, 0.22)" />
+      <stop offset="100%" stop-color="transparent" />
+    </radialGradient>
+    <linearGradient id="cyanPurple" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#00E5FF" />
+      <stop offset="100%" stop-color="#8B5CF6" />
+    </linearGradient>
+    <linearGradient id="cardGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="rgba(18, 26, 43, 0.88)" />
+      <stop offset="100%" stop-color="rgba(11, 16, 28, 0.96)" />
+    </linearGradient>
+  </defs>
+
+  <style>
+    @keyframes pulseCore {
+      0%, 100% { filter: drop-shadow(0 0 10px rgba(0,229,255,0.28)); }
+      50% { filter: drop-shadow(0 0 24px rgba(0,229,255,0.65)); }
+    }
+    @keyframes flowRight {
+      0% { transform: translateX(0); opacity: 0; }
+      15% { opacity: 1; }
+      85% { opacity: 1; }
+      100% { transform: translateX(48px); opacity: 0; }
+    }
+    @keyframes dashMove {
+      to { stroke-dashoffset: -24; }
+    }
+    @keyframes blinkDot {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.35; }
+    }
+    .pulse-core { animation: pulseCore 3.6s ease-in-out infinite; }
+    .packet-a { animation: flowRight 2.4s linear infinite; }
+    .packet-b { animation: flowRight 2.4s linear 1.2s infinite; }
+    .dash-rail { animation: dashMove 1.4s linear infinite; }
+    .live-dot { animation: blinkDot 1.8s ease-in-out infinite; }
+
+    @media (prefers-reduced-motion: reduce) {
+      .pulse-core, .packet-a, .packet-b, .dash-rail, .live-dot { animation: none; }
+    }
+  </style>
+
+  <rect width="960" height="540" fill="url(#bgGlow)" />
+  <circle cx="480" cy="285" r="290" fill="url(#centerGlow)" />
+
+  <!-- macOS Window Frame -->
+  <rect x="25" y="25" width="910" height="490" rx="14" fill="#060912" stroke="rgba(255,255,255,0.09)" stroke-width="1.5" />
+  <path d="M 25,39 A 14,14 0 0,1 39,25 L 921,25 A 14,14 0 0,1 935,39 L 935,68 L 25,68 Z" fill="#0d1320" />
+  <line x1="25" y1="68" x2="935" y2="68" stroke="rgba(255,255,255,0.08)" stroke-width="1" />
+
+  <!-- Traffic Dots -->
+  <circle cx="50" cy="46" r="6" fill="#ff5f57" />
+  <circle cx="70" cy="46" r="6" fill="#febc2e" />
+  <circle cx="90" cy="46" r="6" fill="#28c840" />
+
+  <text x="480" y="51" fill="#94A3B8" font-family="'JetBrains Mono', monospace" font-size="12" font-weight="600" text-anchor="middle" letter-spacing="0.04em">
+    driveflin — arquitetura serverless edge (cloudflare + google drive)
+  </text>
+
+  <!-- Connection Rails -->
+  <g stroke="rgba(0, 229, 255, 0.32)" stroke-width="2" stroke-dasharray="6,6" class="dash-rail">
+    <line x1="305" y1="280" x2="365" y2="280" />
+    <line x1="595" y1="280" x2="655" y2="280" />
+  </g>
+
+  <rect x="311" y="248" width="48" height="18" rx="4" fill="#080c14" stroke="rgba(139,92,246,0.45)" stroke-width="1" />
+  <text x="335" y="260" fill="#A78BFA" font-family="'JetBrains Mono', monospace" font-size="9" font-weight="700" text-anchor="middle">API v3</text>
+
+  <rect x="601" y="248" width="48" height="18" rx="4" fill="#080c14" stroke="rgba(0,229,255,0.45)" stroke-width="1" />
+  <text x="625" y="260" fill="#00E5FF" font-family="'JetBrains Mono', monospace" font-size="9" font-weight="700" text-anchor="middle">RANGE</text>
+
+  <!-- Animated Packets -->
+  <g transform="translate(302, 275)">
+    <g class="packet-a">
+      <rect width="20" height="10" rx="3" fill="#8B5CF6" />
+      <text x="10" y="8" fill="#FFFFFF" font-family="'JetBrains Mono', monospace" font-size="7" font-weight="800" text-anchor="middle">206</text>
+    </g>
+  </g>
+  <g transform="translate(592, 275)">
+    <g class="packet-b">
+      <rect width="22" height="10" rx="3" fill="#00E5FF" />
+      <text x="11" y="8" fill="#060912" font-family="'JetBrains Mono', monospace" font-size="7" font-weight="800" text-anchor="middle">4K</text>
+    </g>
+  </g>
+
+  <!-- CARD ESQUERDA: GOOGLE DRIVE + TMDB -->
+  <g transform="translate(55, 105)">
+    <rect width="250" height="350" rx="12" fill="url(#cardGrad)" stroke="rgba(139, 92, 246, 0.3)" stroke-width="1" />
+    <path d="M 0,12 A 12,12 0 0,1 12,0 L 238,0 A 12,12 0 0,1 250,12 L 250,48 L 0,48 Z" fill="rgba(139, 92, 246, 0.08)" />
+    <circle cx="26" cy="24" r="9" fill="rgba(139,92,246,0.22)" stroke="#A78BFA" stroke-width="1.5" />
+    <text x="26" y="28" fill="#A78BFA" font-family="'JetBrains Mono', monospace" font-size="10" font-weight="800" text-anchor="middle">GD</text>
+    <text x="44" y="26" fill="#F8FAFC" font-family="'Inter', sans-serif" font-size="13" font-weight="700">ORIGEM &amp; METADADOS</text>
+    <text x="44" y="39" fill="#94A3B8" font-family="'JetBrains Mono', monospace" font-size="9">GOOGLE DRIVE + TMDB</text>
+
+    <g transform="translate(16, 64)">
+      <rect width="218" height="66" rx="8" fill="rgba(255,255,255,0.025)" stroke="rgba(255,255,255,0.07)" />
+      <text x="14" y="22" fill="#E2E8F0" font-family="'Inter', sans-serif" font-size="12" font-weight="700">Google Drive API v3</text>
+      <text x="14" y="38" fill="#94A3B8" font-family="'Inter', sans-serif" font-size="10">Meu Drive &amp; Drives Compartilhados</text>
+      <text x="14" y="54" fill="#A78BFA" font-family="'JetBrains Mono', monospace" font-size="9">OAuth2 Refresh Token · HTTP Range</text>
+    </g>
+
+    <g transform="translate(16, 142)">
+      <rect width="218" height="66" rx="8" fill="rgba(255,255,255,0.025)" stroke="rgba(255,255,255,0.07)" />
+      <text x="14" y="22" fill="#E2E8F0" font-family="'Inter', sans-serif" font-size="12" font-weight="700">Rclone-Crypt On-The-Fly</text>
+      <text x="14" y="38" fill="#94A3B8" font-family="'Inter', sans-serif" font-size="10">Descriptografia na borda sem disco</text>
+      <text x="14" y="54" fill="#34D399" font-family="'JetBrains Mono', monospace" font-size="9">RCLONE_PASS + RCLONE_SALT</text>
+    </g>
+
+    <g transform="translate(16, 220)">
+      <rect width="218" height="66" rx="8" fill="rgba(255,255,255,0.025)" stroke="rgba(255,255,255,0.07)" />
+      <text x="14" y="22" fill="#E2E8F0" font-family="'Inter', sans-serif" font-size="12" font-weight="700">TMDB API v3 Catalog</text>
+      <text x="14" y="38" fill="#94A3B8" font-family="'Inter', sans-serif" font-size="10">Capas, sinopses, séries &amp; episódios</text>
+      <text x="14" y="54" fill="#00E5FF" font-family="'JetBrains Mono', monospace" font-size="9">Match automático por arquivo</text>
+    </g>
+
+    <rect x="16" y="302" width="218" height="28" rx="6" fill="rgba(139, 92, 246, 0.1)" stroke="rgba(139, 92, 246, 0.25)" />
+    <text x="125" y="320" fill="#A78BFA" font-family="'JetBrains Mono', monospace" font-size="10" font-weight="600" text-anchor="middle">0 GB de disco local · 100% Nuvem</text>
+  </g>
+
+  <!-- CARD CENTRO: CLOUDFLARE WORKER -->
+  <g transform="translate(365, 92)">
+    <g class="pulse-core">
+      <rect width="230" height="376" rx="14" fill="#0b1322" stroke="url(#cyanPurple)" stroke-width="2" />
+      <path d="M 0,14 A 14,14 0 0,1 14,0 L 216,0 A 14,14 0 0,1 230,14 L 230,54 L 0,54 Z" fill="rgba(0, 229, 255, 0.09)" />
+      <circle cx="24" cy="27" r="5" fill="#10B981" class="live-dot" />
+      <text x="38" y="27" fill="#00E5FF" font-family="'Inter', sans-serif" font-size="14" font-weight="800">CLOUDFLARE EDGE</text>
+      <text x="38" y="42" fill="#A78BFA" font-family="'JetBrains Mono', monospace" font-size="9.5" font-weight="700">HONO WORKER · SERVERLESS</text>
+
+      <g transform="translate(15, 68)">
+        <rect width="200" height="62" rx="8" fill="rgba(0,229,255,0.05)" stroke="rgba(0,229,255,0.22)" />
+        <text x="12" y="22" fill="#F8FAFC" font-family="'Inter', sans-serif" font-size="12" font-weight="700">API Jellyfin Compatível</text>
+        <text x="12" y="37" fill="#94A3B8" font-family="'Inter', sans-serif" font-size="9.5">Auth, Views, Items &amp; PlaybackInfo</text>
+        <text x="12" y="52" fill="#00E5FF" font-family="'JetBrains Mono', monospace" font-size="9">/Videos/:id/stream · Range 206</text>
+      </g>
+
+      <g transform="translate(15, 142)">
+        <rect width="200" height="62" rx="8" fill="rgba(139,92,246,0.05)" stroke="rgba(139,92,246,0.22)" />
+        <text x="12" y="22" fill="#F8FAFC" font-family="'Inter', sans-serif" font-size="12" font-weight="700">Cloudflare D1 SQL</text>
+        <text x="12" y="37" fill="#94A3B8" font-family="'Inter', sans-serif" font-size="9.5">Users, Libraries, Items, UserData</text>
+        <text x="12" y="52" fill="#A78BFA" font-family="'JetBrains Mono', monospace" font-size="9">binding = "DB" · jellyfin_db_prod</text>
+      </g>
+
+      <g transform="translate(15, 216)">
+        <rect width="200" height="62" rx="8" fill="rgba(16,185,129,0.05)" stroke="rgba(16,185,129,0.22)" />
+        <text x="12" y="22" fill="#F8FAFC" font-family="'Inter', sans-serif" font-size="12" font-weight="700">Cloudflare KV Config</text>
+        <text x="12" y="37" fill="#94A3B8" font-family="'Inter', sans-serif" font-size="9.5">Tokens persistidos entre deploys</text>
+        <text x="12" y="52" fill="#34D399" font-family="'JetBrains Mono', monospace" font-size="9">DRIVEFLIN_CONFIG · keep_vars</text>
+      </g>
+
+      <g transform="translate(15, 290)">
+        <rect width="200" height="68" rx="8" fill="rgba(245,158,11,0.05)" stroke="rgba(245,158,11,0.24)" />
+        <text x="12" y="22" fill="#F8FAFC" font-family="'Inter', sans-serif" font-size="12" font-weight="700">Cron Auto-Scan</text>
+        <text x="12" y="38" fill="#94A3B8" font-family="'Inter', sans-serif" font-size="9.5">Sincroniza novas pastas a cada hora</text>
+        <text x="12" y="54" fill="#FBBF24" font-family="'JetBrains Mono', monospace" font-size="9">crons = ["0 * * * *"]</text>
+      </g>
+    </g>
+  </g>
+
+  <!-- CARD DIREITA: CLIENTES JELLYFIN / KODI -->
+  <g transform="translate(655, 105)">
+    <rect width="250" height="350" rx="12" fill="url(#cardGrad)" stroke="rgba(0, 229, 255, 0.28)" stroke-width="1" />
+    <path d="M 0,12 A 12,12 0 0,1 12,0 L 238,0 A 12,12 0 0,1 250,12 L 250,48 L 0,48 Z" fill="rgba(0, 229, 255, 0.08)" />
+    <rect x="18" y="16" width="18" height="14" rx="2" fill="none" stroke="#00E5FF" stroke-width="1.8" />
+    <line x1="23" y1="33" x2="31" y2="33" stroke="#00E5FF" stroke-width="1.8" />
+    <text x="44" y="26" fill="#F8FAFC" font-family="'Inter', sans-serif" font-size="13" font-weight="700">CLIENTES &amp; WEB</text>
+    <text x="44" y="39" fill="#94A3B8" font-family="'JetBrains Mono', monospace" font-size="9">DIRECTPLAY MULTI-TELA</text>
+
+    <g transform="translate(16, 64)">
+      <rect width="218" height="66" rx="8" fill="rgba(255,255,255,0.025)" stroke="rgba(255,255,255,0.07)" />
+      <text x="14" y="22" fill="#E2E8F0" font-family="'Inter', sans-serif" font-size="12" font-weight="700">Jellyfin Web SPA</text>
+      <text x="14" y="38" fill="#94A3B8" font-family="'Inter', sans-serif" font-size="10">3 Temas: Aurora OLED, Órbita, Projetor</text>
+      <text x="14" y="54" fill="#00E5FF" font-family="'JetBrains Mono', monospace" font-size="9">Servido direto de /public</text>
+    </g>
+
+    <g transform="translate(16, 142)">
+      <rect width="218" height="66" rx="8" fill="rgba(255,255,255,0.025)" stroke="rgba(255,255,255,0.07)" />
+      <text x="14" y="22" fill="#E2E8F0" font-family="'Inter', sans-serif" font-size="12" font-weight="700">Smart TV &amp; Android TV</text>
+      <text x="14" y="38" fill="#94A3B8" font-family="'Inter', sans-serif" font-size="10">App oficial Jellyfin, Findroid, Swiftfin</text>
+      <text x="14" y="54" fill="#34D399" font-family="'JetBrains Mono', monospace" font-size="9">DirectPlay 4K HEVC / HDR10</text>
+    </g>
+
+    <g transform="translate(16, 220)">
+      <rect width="218" height="66" rx="8" fill="rgba(255,255,255,0.025)" stroke="rgba(255,255,255,0.07)" />
+      <text x="14" y="22" fill="#E2E8F0" font-family="'Inter', sans-serif" font-size="12" font-weight="700">Kodi / Infuse / VLC</text>
+      <text x="14" y="38" fill="#94A3B8" font-family="'Inter', sans-serif" font-size="10">Addon Jellyfin para Kodi e Apple TV</text>
+      <text x="14" y="54" fill="#A78BFA" font-family="'JetBrains Mono', monospace" font-size="9">Zero VPS · Zero custo fixo</text>
+    </g>
+
+    <rect x="16" y="302" width="218" height="28" rx="6" fill="rgba(0, 229, 255, 0.08)" stroke="rgba(0, 229, 255, 0.25)" />
+    <text x="125" y="320" fill="#00E5FF" font-family="'JetBrains Mono', monospace" font-size="10" font-weight="600" text-anchor="middle">Latência Edge Global &lt; 40 ms</text>
+  </g>
+</svg>

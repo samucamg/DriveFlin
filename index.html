@@ -1,0 +1,919 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-cine-theme="orbita">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="dark">
+  <link rel="icon" href="assets/driveflin-web-assets/favicon.ico">
+  <title>DriveFlin — Jellyfin Serverless no Cloudflare Workers &amp; Google Drive | Simulador</title>
+  <meta name="description" content="Transforme seu Google Drive em um servidor de streaming estilo Jellyfin rodando 100% serverless no Cloudflare Workers, D1 e KV. Gratuito, código aberto (MIT), com Rclone-Crypt, TMDB e 3 temas nativos.">
+  <style>
+    :root,
+    html[data-cine-theme="orbita"] {
+      --bg: #060912;
+      --surface: rgba(12, 18, 30, 0.78);
+      --surface-strong: rgba(10, 15, 26, 0.94);
+      --card: rgba(15, 23, 42, 0.65);
+      --line: rgba(148, 163, 184, 0.16);
+      --line-glow: rgba(0, 229, 255, 0.34);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #00e5ff;
+      --accent-2: #8b5cf6;
+      --ok: #10b981;
+      --warn: #f59e0b;
+      --glow-1: rgba(0, 229, 255, 0.14);
+      --glow-2: rgba(139, 92, 246, 0.14);
+    }
+    html[data-cine-theme="esmeralda"] {
+      --bg: #070b0e;
+      --surface: rgba(10, 20, 18, 0.8);
+      --surface-strong: rgba(8, 16, 14, 0.95);
+      --card: rgba(12, 26, 22, 0.68);
+      --line-glow: rgba(16, 185, 129, 0.36);
+      --accent: #10b981;
+      --accent-2: #34d399;
+      --glow-1: rgba(16, 185, 129, 0.15);
+      --glow-2: rgba(52, 211, 153, 0.11);
+    }
+    html[data-cine-theme="carmesim"] {
+      --bg: #060506;
+      --surface: rgba(20, 11, 16, 0.8);
+      --surface-strong: rgba(15, 8, 12, 0.95);
+      --card: rgba(24, 13, 18, 0.68);
+      --line-glow: rgba(225, 29, 72, 0.38);
+      --accent: #e11d48;
+      --accent-2: #f59e0b;
+      --glow-1: rgba(225, 29, 72, 0.16);
+      --glow-2: rgba(245, 158, 11, 0.11);
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      line-height: 1.6;
+      overflow-x: hidden;
+    }
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background:
+        radial-gradient(circle at 15% 10%, var(--glow-1), transparent 44%),
+        radial-gradient(circle at 85% 20%, var(--glow-2), transparent 46%),
+        radial-gradient(circle at 50% 85%, var(--glow-1), transparent 50%);
+      z-index: -1;
+    }
+    a { color: inherit; text-decoration: none; }
+    code, .mono { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Consolas, monospace; }
+
+    .wrap { max-width: 1180px; margin: 0 auto; padding: 0 22px; }
+
+    /* Top Strip */
+    .top-strip {
+      border-bottom: 1px solid var(--line);
+      background: rgba(6, 9, 18, 0.85);
+      font-size: 0.78rem;
+      color: var(--muted);
+      padding: 7px 16px;
+      text-align: center;
+    }
+    .top-strip strong { color: var(--accent); font-weight: 600; }
+
+    /* Navbar */
+    .navbar {
+      position: sticky;
+      top: 12px;
+      z-index: 60;
+      max-width: 1180px;
+      margin: 14px auto 0;
+      padding: 10px 18px;
+      border-radius: 16px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 1.12rem; letter-spacing: -0.02em; }
+    .brand-icon {
+      width: 32px; height: 32px; border-radius: 9px;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      display: grid; place-items: center; color: #060912; font-weight: 900; font-size: 0.92rem;
+      box-shadow: 0 0 18px var(--glow-1);
+    }
+    .brand-pill {
+      font-size: 0.7rem; padding: 2px 8px; border-radius: 999px;
+      border: 1px solid var(--line-glow); color: var(--accent); background: rgba(0, 229, 255, 0.08);
+    }
+    .nav-links { display: flex; align-items: center; gap: 18px; font-size: 0.88rem; color: var(--muted); }
+    .nav-links a:hover { color: var(--text); }
+    .nav-actions { display: flex; align-items: center; gap: 10px; }
+
+    .theme-orbs {
+      display: inline-flex; align-items: center; gap: 7px;
+      padding: 5px 9px; border-radius: 999px;
+      background: rgba(6, 9, 18, 0.72); border: 1px solid var(--line);
+    }
+    .orb {
+      width: 15px; height: 15px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; padding: 0;
+      transition: transform 0.15s ease, box-shadow 0.2s ease;
+    }
+    .orb[data-theme="orbita"] { background: linear-gradient(135deg, #00e5ff, #8b5cf6); }
+    .orb[data-theme="esmeralda"] { background: linear-gradient(135deg, #10b981, #34d399); }
+    .orb[data-theme="carmesim"] { background: linear-gradient(135deg, #e11d48, #f59e0b); }
+    .orb.active { border-color: #fff; transform: scale(1.15); box-shadow: 0 0 12px var(--accent); }
+
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      padding: 10px 18px; border-radius: 10px; font-weight: 700; font-size: 0.9rem;
+      border: 1px solid var(--line); background: rgba(15, 23, 42, 0.75); color: var(--text);
+      cursor: pointer; transition: transform 0.15s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    .btn:hover { transform: translateY(-1px); border-color: var(--line-glow); }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: #060912; border: none;
+      box-shadow: 0 8px 26px var(--glow-1);
+    }
+    .btn-primary:hover { box-shadow: 0 12px 32px var(--glow-1); }
+    .btn-sm { padding: 7px 13px; font-size: 0.82rem; border-radius: 8px; }
+
+    /* Hero */
+    .hero { padding: 56px 0 42px; text-align: center; }
+    .pill-badge {
+      display: inline-flex; align-items: center; gap: 9px;
+      padding: 6px 14px; border-radius: 999px;
+      background: rgba(15, 23, 42, 0.8); border: 1px solid var(--line-glow);
+      font-size: 0.78rem; color: var(--text); margin-bottom: 20px;
+    }
+    .dot-live {
+      width: 8px; height: 8px; border-radius: 50%; background: var(--ok);
+      box-shadow: 0 0 10px var(--ok); animation: pulse 2s infinite;
+    }
+    @keyframes pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.55; transform: scale(1.25); } }
+    h1 {
+      font-size: clamp(2.1rem, 4.8vw, 3.6rem); line-height: 1.1; letter-spacing: -0.03em;
+      margin: 0 auto 18px; max-width: 920px; font-weight: 900;
+    }
+    .grad {
+      background: linear-gradient(135deg, var(--accent) 0%, var(--accent-2) 100%);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
+    .hero-sub {
+      max-width: 760px; margin: 0 auto 28px; color: var(--muted); font-size: 1.08rem;
+    }
+    .hero-ctas { display: flex; justify-content: center; gap: 14px; flex-wrap: wrap; margin-bottom: 34px; }
+
+    .hero-banner-strip {
+      max-width: 920px; margin: 0 auto 22px; border-radius: 14px; overflow: hidden;
+      border: 1px solid var(--line); cursor: zoom-in;
+    }
+    .hero-banner-strip img { display: block; width: 100%; height: auto; }
+
+    .hero-media {
+      position: relative; border-radius: 18px; overflow: hidden;
+      border: 1px solid var(--line-glow);
+      box-shadow: 0 28px 80px rgba(0, 0, 0, 0.7), 0 0 50px var(--glow-1);
+      cursor: zoom-in;
+    }
+    .hero-media img { display: block; width: 100%; height: auto; }
+    .hero-media-cap {
+      position: absolute; bottom: 14px; left: 14px; right: 14px;
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;
+      padding: 10px 14px; border-radius: 12px;
+      background: rgba(6, 9, 18, 0.82); backdrop-filter: blur(12px); border: 1px solid var(--line);
+      font-size: 0.8rem;
+    }
+
+    /* Sections */
+    section { padding: 56px 0; }
+    .sec-head { text-align: center; margin-bottom: 32px; }
+    .sec-eyebrow {
+      font-size: 0.75rem; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase;
+      color: var(--accent); margin-bottom: 8px; display: block;
+    }
+    .sec-head h2 { font-size: clamp(1.6rem, 3.2vw, 2.35rem); margin: 0 0 10px; letter-spacing: -0.02em; }
+    .sec-head p { color: var(--muted); max-width: 680px; margin: 0 auto; }
+
+    /* Interactive Simulator Box */
+    .sim-shell {
+      background: var(--surface); border: 1px solid var(--line-glow); border-radius: 20px;
+      overflow: hidden; box-shadow: 0 24px 70px rgba(0, 0, 0, 0.6), 0 0 40px var(--glow-1);
+      backdrop-filter: blur(18px);
+    }
+    .sim-header {
+      display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;
+      padding: 14px 20px; background: rgba(6, 9, 18, 0.82); border-bottom: 1px solid var(--line);
+    }
+    .mac-dots { display: flex; gap: 7px; align-items: center; }
+    .mac-dots span { width: 11px; height: 11px; border-radius: 50%; display: inline-block; }
+    .sim-tabs { display: flex; gap: 8px; flex-wrap: wrap; }
+    .sim-tab {
+      padding: 8px 14px; border-radius: 10px; border: 1px solid var(--line);
+      background: rgba(15, 23, 42, 0.55); color: var(--muted); font-size: 0.84rem; font-weight: 700;
+      cursor: pointer; transition: all 0.18s ease;
+    }
+    .sim-tab:hover { color: var(--text); border-color: var(--line-glow); }
+    .sim-tab.active {
+      background: linear-gradient(135deg, rgba(0, 229, 255, 0.18), rgba(139, 92, 246, 0.18));
+      border-color: var(--accent); color: var(--text);
+    }
+    .sim-body { padding: 26px; }
+    .sim-pane { display: none; }
+    .sim-pane.active { display: block; animation: fadeIn 0.22s ease; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
+    .sim-grid-2 { display: grid; grid-template-columns: 1.05fr 1.25fr; gap: 22px; align-items: start; }
+    .step-list { display: flex; flex-direction: column; gap: 8px; }
+    .step-btn {
+      display: flex; align-items: center; gap: 12px; text-align: left; width: 100%;
+      padding: 11px 14px; border-radius: 11px; border: 1px solid var(--line);
+      background: rgba(6, 9, 18, 0.6); color: var(--text); cursor: pointer; transition: all 0.16s ease;
+    }
+    .step-btn:hover, .step-btn.active { border-color: var(--accent); background: rgba(0, 229, 255, 0.08); }
+    .step-num {
+      width: 26px; height: 26px; border-radius: 8px; flex: none;
+      display: grid; place-items: center; font-weight: 800; font-size: 0.78rem;
+      background: rgba(148, 163, 184, 0.15); color: var(--accent);
+    }
+    .step-btn.done .step-num { background: var(--ok); color: #060912; }
+
+    .terminal-box {
+      background: #04070e; border: 1px solid var(--line); border-radius: 14px; padding: 16px;
+      font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 0.82rem; min-height: 270px;
+      display: flex; flex-direction: column; justify-content: space-between;
+    }
+    .term-lines { display: flex; flex-direction: column; gap: 6px; color: #cbd5e1; }
+    .term-ok { color: #34d399; }
+    .term-cmd { color: var(--accent); font-weight: 700; }
+    .term-warn { color: #fbbf24; }
+    .prog-track { height: 7px; background: rgba(148, 163, 184, 0.16); border-radius: 999px; overflow: hidden; margin: 12px 0 6px; }
+    .prog-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--accent), var(--accent-2)); transition: width 0.35s ease; }
+
+    /* Jellyfin Web Theme Previewer */
+    .jf-preview {
+      border-radius: 16px; border: 1px solid var(--line); padding: 20px; transition: all 0.3s ease;
+    }
+    .jf-preview[data-jf="orbita"] {
+      background: radial-gradient(circle at top right, rgba(139,92,246,0.22), #060912 65%);
+      border-color: rgba(0,229,255,0.45);
+      --jf-acc: #00e5ff; --jf-acc2: #8b5cf6; --jf-card: rgba(15,23,42,0.85);
+    }
+    .jf-preview[data-jf="aurora"] {
+      background: radial-gradient(circle at top right, rgba(56,189,248,0.18), #000000 65%);
+      border-color: rgba(56,189,248,0.48);
+      --jf-acc: #38bdf8; --jf-acc2: #818cf8; --jf-card: rgba(3,7,18,0.94);
+    }
+    .jf-preview[data-jf="projetor"] {
+      background: radial-gradient(circle at top right, rgba(245,158,11,0.2), #0b0608 65%);
+      border-color: rgba(245,158,11,0.48);
+      --jf-acc: #f59e0b; --jf-acc2: #fb7185; --jf-card: rgba(24,13,18,0.88);
+    }
+    .jf-mock-bar {
+      display: flex; justify-content: space-between; align-items: center; padding-bottom: 14px;
+      border-bottom: 1px solid rgba(255,255,255,0.08); margin-bottom: 16px;
+    }
+    .jf-posters { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+    .jf-poster {
+      border-radius: 10px; padding: 14px 12px; background: var(--jf-card);
+      border: 1px solid rgba(255,255,255,0.09); min-height: 118px;
+      display: flex; flex-direction: column; justify-content: space-between;
+    }
+    .jf-tag {
+      display: inline-block; padding: 2px 7px; border-radius: 6px; font-size: 0.7rem; font-weight: 700;
+      background: rgba(255,255,255,0.07); color: var(--jf-acc); width: fit-content;
+    }
+
+    /* Player Simulator */
+    .scenario-bar { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 16px; align-items: center; }
+    .sc-btn {
+      padding: 9px 14px; border-radius: 10px; border: 1px solid var(--line);
+      background: rgba(6, 9, 18, 0.7); color: var(--muted); font-weight: 700; font-size: 0.84rem; cursor: pointer;
+    }
+    .sc-btn.active { border-color: var(--accent); color: var(--text); background: rgba(0, 229, 255, 0.12); }
+    .player-stage {
+      background: radial-gradient(circle at 30% 30%, rgba(0, 229, 255, 0.14), rgba(6, 9, 18, 0.95));
+      border: 1px solid var(--line); border-radius: 14px; padding: 20px;
+    }
+    .player-screen {
+      min-height: 168px; border-radius: 10px; background: #03060c; border: 1px solid var(--line);
+      display: flex; flex-direction: column; justify-content: space-between; padding: 14px; gap: 10px;
+    }
+    .tele-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 14px; }
+    .tele-card { background: rgba(6, 9, 18, 0.72); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+    .tele-card small { display: block; color: var(--muted); font-size: 0.72rem; }
+    .tele-card strong { font-size: 0.95rem; color: var(--accent); }
+    .media-sources-box {
+      margin-top: 14px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
+    }
+    .ms-item {
+      padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line);
+      background: rgba(6, 9, 18, 0.7); cursor: pointer; text-align: left; color: var(--text);
+    }
+    .ms-item.active { border-color: var(--accent); background: rgba(0, 229, 255, 0.08); }
+
+    /* Galleries & Cards */
+    .cards-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 22px; }
+    .cards-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 18px; }
+    .cards-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 18px; }
+    .glass-card {
+      background: var(--card); border: 1px solid var(--line); border-radius: 16px; overflow: hidden;
+      transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    .glass-card:hover { transform: translateY(-2px); border-color: var(--line-glow); box-shadow: 0 18px 42px rgba(0, 0, 0, 0.45); }
+    .shot-card { cursor: zoom-in; }
+    .shot-card img { width: 100%; display: block; border-bottom: 1px solid var(--line); }
+    .shot-cap { padding: 12px 14px; font-size: 0.88rem; }
+    .shot-cap small { display: block; color: var(--muted); margin-top: 2px; }
+
+    /* Lightbox */
+    #lightbox {
+      position: fixed; inset: 0; background: rgba(3, 6, 14, 0.92); backdrop-filter: blur(8px);
+      display: none; flex-direction: column; align-items: center; justify-content: center;
+      padding: 24px; z-index: 200;
+    }
+    #lightbox.open { display: flex; }
+    #lightbox img { max-width: min(94vw, 1140px); max-height: 82vh; border-radius: 12px; border: 1px solid var(--line-glow); }
+    #lightbox-caption { margin-top: 12px; color: var(--muted); font-size: 0.92rem; text-align: center; }
+    #lightbox-close {
+      position: fixed; top: 18px; right: 22px; width: 40px; height: 40px; border-radius: 50%;
+      border: 1px solid var(--line); background: var(--surface-strong); color: var(--text);
+      font-size: 1.3rem; cursor: pointer;
+    }
+
+    footer {
+      border-top: 1px solid var(--line); padding: 30px 0 44px; color: var(--muted); font-size: 0.84rem;
+      text-align: center;
+    }
+
+    @media (max-width: 900px) {
+      .nav-links { display: none; }
+      .sim-grid-2, .media-sources-box { grid-template-columns: 1fr; }
+      .tele-grid, .jf-posters { grid-template-columns: repeat(2, 1fr); }
+    }
+  </style>
+</head>
+<body>
+  <div class="top-strip">
+    Portal oficial <strong>driveflin.org</strong> · 100% Serverless no Cloudflare Workers + D1 + KV · Licença MIT · Precisa de Telegram + Transcode? Conheça o <strong>CineStream</strong>
+  </div>
+
+  <header class="navbar">
+    <a href="#" class="brand">
+      <span class="brand-icon">DF</span>
+      <span>DriveFlin</span>
+      <span class="brand-pill mono">v1.0 MIT</span>
+    </a>
+    <nav class="nav-links">
+      <a href="#simulador">Simulador</a>
+      <a href="#arquitetura">Diagramas SVG</a>
+      <a href="#galeria">Screenshots &amp; Artes</a>
+      <a href="https://generator.driveflin.org" target="_blank" rel="noopener">OAuth Generator</a>
+    </nav>
+    <div class="nav-actions">
+      <div class="theme-orbs" data-cine-theme-switcher aria-label="Escolher tema visual">
+        <button type="button" class="orb active" data-theme="orbita" title="Tema Órbita (Ciano/Violeta)" aria-label="Tema Órbita"></button>
+        <button type="button" class="orb" data-theme="esmeralda" title="Tema Esmeralda" aria-label="Tema Esmeralda"></button>
+        <button type="button" class="orb" data-theme="carmesim" title="Tema Carmesim" aria-label="Tema Carmesim"></button>
+      </div>
+      <a href="https://github.com/samucamg/CineStream" class="btn btn-sm" target="_blank" rel="noopener">CineStream</a>
+      <a href="https://driveflin.org/" class="btn btn-primary btn-sm" target="_blank" rel="noopener">Site Oficial →</a>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="hero">
+      <div class="pill-badge mono">
+        <span class="dot-live"></span>
+        <span>Cloudflare Workers + D1 SQL + KV · Google Drive API v3 · Rclone-Crypt · TMDB</span>
+      </div>
+      <h1>Seu <span class="grad">Google Drive</span> transformado em streaming Jellyfin serverless.</h1>
+      <p class="hero-sub">
+        Sem VPS, sem Docker pesado e sem custo fixo mensal. O DriveFlin roda direto na borda da Cloudflare com Hono, D1 e KV, entrega vídeos 4K por DirectPlay via HTTP Range e organiza seu catálogo automaticamente com o TMDB.
+      </p>
+      <div class="hero-ctas">
+        <a href="https://driveflin.org/" class="btn btn-primary" target="_blank" rel="noopener">Acessar driveflin.org →</a>
+        <a href="https://generator.driveflin.org" class="btn" target="_blank" rel="noopener">Gerar Token OAuth2</a>
+        <a href="#simulador" class="btn">Testar Simulador Interativo ↓</a>
+        <a href="https://github.com/samucamg/CineStream" class="btn" target="_blank" rel="noopener">Versão Telegram + Transcode (CineStream)</a>
+      </div>
+
+      <div class="hero-banner-strip" onclick="openLightbox('assets/banner-pt.webp', 'DriveFlin — Banner oficial em Português')">
+        <img src="assets/banner-pt.webp" alt="Banner DriveFlin em Português">
+      </div>
+
+      <div class="hero-media" onclick="openLightbox('assets/brand/hero-driveflin.webp', 'DriveFlin — Streaming serverless no Cloudflare Workers conectado ao Google Drive')">
+        <img src="assets/brand/hero-driveflin.webp" alt="DriveFlin Hero">
+        <div class="hero-media-cap">
+          <span class="mono" style="color:var(--accent)">● DirectPlay 4K via HTTP Range · Rclone-Crypt · 3 Temas Nativos</span>
+          <span style="color:var(--muted)">Clique na imagem para ampliar · Smart TV · Kodi · Android TV · Web</span>
+        </div>
+      </div>
+    </section>
+
+    <section id="simulador">
+      <div class="sec-head">
+        <span class="sec-eyebrow mono">Simulador Interativo ao Vivo</span>
+        <h2>Explore o Setup, os 3 Temas e o Player DirectPlay</h2>
+        <p>Clique nas abas e controles abaixo para simular o deploy na Cloudflare, testar os temas do Jellyfin Web e inspecionar o streaming 4K + TMDB.</p>
+      </div>
+
+      <div class="sim-shell">
+        <div class="sim-header">
+          <div style="display:flex;align-items:center;gap:12px;">
+            <div class="mac-dots">
+              <span style="background:#f87171"></span>
+              <span style="background:#fbbf24"></span>
+              <span style="background:#34d399"></span>
+            </div>
+            <span class="mono" style="font-size:0.8rem;color:var(--muted)">driveflin-sim — clique para interagir</span>
+          </div>
+          <div class="sim-tabs" role="tablist">
+            <button type="button" class="sim-tab active" data-sim="install">1. Setup Worker &amp; OAuth</button>
+            <button type="button" class="sim-tab" data-sim="themes">2. Temas Jellyfin Web</button>
+            <button type="button" class="sim-tab" data-sim="player">3. DirectPlay &amp; TMDB</button>
+          </div>
+        </div>
+
+        <div class="sim-body">
+          <!-- TAB 1: SETUP WORKER & OAUTH -->
+          <div class="sim-pane active" id="pane-install">
+            <div class="sim-grid-2">
+              <div>
+                <h3 style="margin-top:0">Fluxo de Deploy Guiado</h3>
+                <p style="color:var(--muted);font-size:0.9rem;margin-top:0">Clique em cada etapa ou execute a sequência completa para ver a criação do D1, KV e Cron:</p>
+                <div class="step-list" id="install-steps">
+                  <button type="button" class="step-btn active" data-step="0">
+                    <span class="step-num">1</span>
+                    <div><strong class="mono">npm install</strong><div style="font-size:0.78rem;color:var(--muted)">Instala Hono, @fyears/rclone-crypt, tweetnacl e Wrangler</div></div>
+                  </button>
+                  <button type="button" class="step-btn" data-step="1">
+                    <span class="step-num">2</span>
+                    <div><strong class="mono">node installer/driveflin-setup.mjs</strong><div style="font-size:0.78rem;color:var(--muted)">Provisiona D1 jellyfin_db_prod e KV DRIVEFLIN_CONFIG</div></div>
+                  </button>
+                  <button type="button" class="step-btn" data-step="2">
+                    <span class="step-num">3</span>
+                    <div><strong>OAuth em <span class="mono">generator.driveflin.org</span></strong><div style="font-size:0.78rem;color:var(--muted)">Gera GDRIVE_CLIENT_ID, CLIENT_SECRET e REFRESH_TOKEN</div></div>
+                  </button>
+                  <button type="button" class="step-btn" data-step="3">
+                    <span class="step-num">4</span>
+                    <div><strong class="mono">wrangler deploy --keep-vars</strong><div style="font-size:0.78rem;color:var(--muted)">Publica Worker no Edge + registra Cron 0 * * * *</div></div>
+                  </button>
+                </div>
+                <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:16px;">
+                  <button type="button" class="btn btn-primary" id="btn-run-install">▶ Executar Sequência Completa</button>
+                  <span class="mono" style="font-size:0.8rem;color:var(--muted)" id="install-pct">Progresso: 25%</span>
+                </div>
+              </div>
+
+              <div class="terminal-box">
+                <div class="term-lines" id="term-lines">
+                  <div class="term-cmd">$ npm install</div>
+                  <div>[NPM] Instalando hono@4.13.7, @fyears/rclone-crypt@0.0.7, wrangler@4.130.0...</div>
+                  <div class="term-ok">[OK] Dependências prontas em 4.2s.</div>
+                </div>
+                <div>
+                  <div class="prog-track"><div class="prog-fill" id="install-bar" style="width:25%"></div></div>
+                  <div style="display:flex;justify-content:space-between;font-size:0.74rem;color:var(--muted)">
+                    <span>D1 + KV (DRIVEFLIN_CONFIG)</span>
+                    <span id="install-status">Etapa 1/4 concluída</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 2: ALTERNADOR DE TEMAS JELLYFIN WEB -->
+          <div class="sim-pane" id="pane-themes">
+            <div class="scenario-bar">
+              <button type="button" class="sc-btn active" data-jfbtn="orbita">🌌 Órbita (Ciano/Violeta)</button>
+              <button type="button" class="sc-btn" data-jfbtn="aurora">✨ Aurora OLED (Preto Puro)</button>
+              <button type="button" class="sc-btn" data-jfbtn="projetor">🎬 Projetor (Âmbar Cinema)</button>
+              <span class="mono" style="font-size:0.8rem;color:var(--muted);margin-left:auto" id="jf-token-readout">Tema ativo: orbita</span>
+            </div>
+
+            <div class="jf-preview" id="jf-preview" data-jf="orbita">
+              <div class="jf-mock-bar">
+                <div style="display:flex;align-items:center;gap:10px;">
+                  <strong style="color:var(--jf-acc)">DriveFlin Web</strong>
+                  <span class="jf-tag mono" id="jf-badge">TEMA ÓRBITA · PADRÃO</span>
+                </div>
+                <div class="mono" style="font-size:0.78rem;color:var(--muted)" id="jf-palette-info">Fundo #060912 · Destaque #00E5FF / #8B5CF6</div>
+              </div>
+              <p style="margin:0 0 14px;color:var(--muted);font-size:0.9rem" id="jf-desc">
+                Paleta espacial equilibrada com glassmorphism translúcido, ideal para monitores, notebooks e uso diário no navegador.
+              </p>
+              <div class="jf-posters">
+                <div class="jf-poster">
+                  <span class="jf-tag mono">4K HDR10</span>
+                  <div><strong>Interestelar</strong><div style="font-size:0.75rem;color:var(--muted)">2014 · 2h 49m</div></div>
+                </div>
+                <div class="jf-poster">
+                  <span class="jf-tag mono">SÉRIE</span>
+                  <div><strong>Severance</strong><div style="font-size:0.75rem;color:var(--muted)">T02 · E01–E10</div></div>
+                </div>
+                <div class="jf-poster">
+                  <span class="jf-tag mono">CRYPT</span>
+                  <div><strong>Duna: Parte 2</strong><div style="font-size:0.75rem;color:var(--muted)">2024 · Rclone</div></div>
+                </div>
+                <div class="jf-poster">
+                  <span class="jf-tag mono">DIRECTPLAY</span>
+                  <div><strong>Blade Runner</strong><div style="font-size:0.75rem;color:var(--muted)">2049 · 42 Mbps</div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 3: PLAYER DIRECTPLAY & CATÁLOGO TMDB -->
+          <div class="sim-pane" id="pane-player">
+            <div class="scenario-bar">
+              <button type="button" class="sc-btn active" data-title="interstellar">🎬 Interestelar (4K / 1080p)</button>
+              <button type="button" class="sc-btn" data-title="dune">🏜️ Duna: Parte 2 (Filme)</button>
+              <button type="button" class="sc-btn" data-title="severance">🏢 Severance T02E01 (Série)</button>
+              <button type="button" class="sc-btn" id="btn-crypt-toggle" style="margin-left:auto;border-color:rgba(16,185,129,0.45);color:#34d399">🔒 Rclone-Crypt: ATIVO</button>
+            </div>
+
+            <div class="player-stage">
+              <div class="player-screen">
+                <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+                  <span class="mono" style="font-size:0.78rem;color:var(--accent)" id="dp-badge">HTTP 206 PARTIAL CONTENT · DIRECTPLAY</span>
+                  <span class="mono" style="font-size:0.78rem;color:#34d399" id="dp-tmdb">TMDB #157336 · Match 99.6%</span>
+                </div>
+                <div>
+                  <div style="font-size:1.12rem;font-weight:800" id="dp-title">Interstellar (2014) — 2160p HEVC HDR10</div>
+                  <div style="font-size:0.84rem;color:var(--muted);margin-top:4px" id="dp-desc">
+                    Range: bytes=0-4194303 · Descriptografia Rclone-Crypt na borda em tempo real, zero disco local.
+                  </div>
+                </div>
+                <div style="display:flex;align-items:center;gap:12px;">
+                  <button type="button" class="btn btn-sm btn-primary" id="dp-play-btn">⏸ Pausar Stream</button>
+                  <div class="prog-track" style="flex:1;margin:0"><div class="prog-fill" id="dp-seek" style="width:42%"></div></div>
+                  <span class="mono" style="font-size:0.75rem;color:var(--muted)" id="dp-range-lbl">Range 42% · 42.8 Mbps</span>
+                </div>
+              </div>
+
+              <div class="media-sources-box">
+                <button type="button" class="ms-item active" data-ms="4k">
+                  <div class="mono" style="font-size:0.76rem;color:var(--accent)">MEDIASOURCE #1 · 4K HDR10</div>
+                  <strong id="ms-4k-name">2160p.HEVC.HDR10.Atmos.mkv (28.4 GB)</strong>
+                </button>
+                <button type="button" class="ms-item" data-ms="1080p">
+                  <div class="mono" style="font-size:0.76rem;color:var(--accent-2)">MEDIASOURCE #2 · 1080p WEB-DL</div>
+                  <strong id="ms-1080-name">1080p.H264.AAC.mp4 (4.2 GB)</strong>
+                </button>
+              </div>
+
+              <div class="tele-grid">
+                <div class="tele-card"><small>Modo HTTP Range</small><strong id="dp-mode">206 DirectPlay</strong></div>
+                <div class="tele-card"><small>Criptografia Drive</small><strong id="dp-crypt">Rclone CTR Ativo</strong></div>
+                <div class="tele-card"><small>Metadados D1</small><strong id="dp-d1">TMDB Sincronizado</strong></div>
+                <div class="tele-card"><small>Latência Edge</small><strong id="dp-lat">28 ms (Cloudflare)</strong></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="arquitetura">
+      <div class="sec-head">
+        <span class="sec-eyebrow mono">Diagramas Animados em Loop</span>
+        <h2>Arquitetura Serverless, Setup OAuth, Temas e DirectPlay</h2>
+        <p>4 diagramas vetoriais animados detalhando cada camada do DriveFlin.</p>
+      </div>
+      <div class="cards-2">
+        <article class="glass-card shot-card" onclick="openLightbox('assets/sims/architecture.svg', 'Arquitetura Serverless: Cloudflare Worker + D1 + KV + Google Drive API v3 -> Clientes Jellyfin/Kodi')">
+          <img src="assets/sims/architecture.svg" alt="Diagrama de arquitetura DriveFlin">
+          <div class="shot-cap">
+            <strong>⚡ Arquitetura Edge (Worker + D1 + KV)</strong>
+            <small>Google Drive API v3 e Rclone-Crypt servidos direto para Jellyfin Web, Smart TVs e Kodi.</small>
+          </div>
+        </article>
+        <article class="glass-card shot-card" onclick="openLightbox('assets/sims/oauth-setup.svg', 'Fluxo de Setup Guiado: OAuth Generator + Installer CLI + D1 Schema + Cron Auto-Scan')">
+          <img src="assets/sims/oauth-setup.svg" alt="Fluxo de setup OAuth DriveFlin">
+          <div class="shot-cap">
+            <strong>🔑 Setup Guiado &amp; OAuth Generator</strong>
+            <small>Do token em generator.driveflin.org ao deploy com --keep-vars e Cron horário.</small>
+          </div>
+        </article>
+        <article class="glass-card shot-card" onclick="openLightbox('assets/sims/themes-preview.svg', 'Comparativo dos 3 temas nativos do DriveFlin: Aurora OLED, Órbita e Projetor')">
+          <img src="assets/sims/themes-preview.svg" alt="Comparativo de temas DriveFlin">
+          <div class="shot-cap">
+            <strong>🎨 3 Temas Nativos da Interface Web</strong>
+            <small>Aurora OLED para TVs, Órbita padrão e Projetor com conforto visual noturno.</small>
+          </div>
+        </article>
+        <article class="glass-card shot-card" onclick="openLightbox('assets/sims/directplay-tmdb.svg', 'Streaming DirectPlay 4K via HTTP Range 206 + Match automático TMDB e MediaSources')">
+          <img src="assets/sims/directplay-tmdb.svg" alt="DirectPlay e TMDB DriveFlin">
+          <div class="shot-cap">
+            <strong>🎬 DirectPlay 4K &amp; Match TMDB</strong>
+            <small>Entrega por HTTP Range 206 com 0% de CPU e múltiplas versões (4K / 1080p).</small>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section id="galeria">
+      <div class="sec-head">
+        <span class="sec-eyebrow mono">Galeria de Screenshots &amp; Artes</span>
+        <h2>Telas reais do painel, setup e temas em produção</h2>
+        <p>Clique em qualquer imagem para abrir no Lightbox (feche com Esc, × ou clicando fora).</p>
+      </div>
+      <div class="cards-4">
+        <article class="glass-card shot-card" onclick="openLightbox('assets/brand/hero-driveflin.webp', 'Arte Hero DriveFlin — Streaming no Google Drive + Cloudflare')">
+          <img src="assets/brand/hero-driveflin.webp" alt="Arte Hero DriveFlin">
+          <div class="shot-cap"><strong>Arte Principal</strong><small>Identidade visual DriveFlin.</small></div>
+        </article>
+        <article class="glass-card shot-card" onclick="openLightbox('assets/brand/edge-worker.webp', 'Edge Worker — Processamento serverless na borda da Cloudflare')">
+          <img src="assets/brand/edge-worker.webp" alt="Edge Worker DriveFlin">
+          <div class="shot-cap"><strong>Edge Worker</strong><small>Streaming direto da borda global.</small></div>
+        </article>
+        <article class="glass-card shot-card" onclick="openLightbox('assets/screenshots/painel.webp', 'Painel Administrativo e Bibliotecas do DriveFlin')">
+          <img src="assets/screenshots/painel.webp" alt="Painel DriveFlin">
+          <div class="shot-cap"><strong>Painel Principal</strong><small>Gerenciamento de bibliotecas e scan.</small></div>
+        </article>
+        <article class="glass-card shot-card" onclick="openLightbox('assets/screenshots/setup.webp', 'Assistente de Setup Inicial do DriveFlin')">
+          <img src="assets/screenshots/setup.webp" alt="Setup DriveFlin">
+          <div class="shot-cap"><strong>Tela de Setup</strong><small>Configuração inicial simplificada.</small></div>
+        </article>
+        <article class="glass-card shot-card" onclick="openLightbox('assets/screenshots/login-aurora.webp', 'Tela de Login — Tema Aurora OLED')">
+          <img src="assets/screenshots/login-aurora.webp" alt="Login Aurora OLED">
+          <div class="shot-cap"><strong>Login Aurora OLED</strong><small>Preto puro para telas OLED.</small></div>
+        </article>
+        <article class="glass-card shot-card" onclick="openLightbox('assets/screenshots/login-orbita.webp', 'Tela de Login — Tema Órbita')">
+          <img src="assets/screenshots/login-orbita.webp" alt="Login Órbita">
+          <div class="shot-cap"><strong>Login Órbita</strong><small>Tema espacial padrão ciano/violeta.</small></div>
+        </article>
+        <article class="glass-card shot-card" onclick="openLightbox('assets/screenshots/login-projetor.webp', 'Tela de Login — Tema Projetor')">
+          <img src="assets/screenshots/login-projetor.webp" alt="Login Projetor">
+          <div class="shot-cap"><strong>Login Projetor</strong><small>Paleta âmbar para salas escuras.</small></div>
+        </article>
+        <article class="glass-card shot-card" onclick="openLightbox('assets/screenshots/menu-temas.webp', 'Seletor rápido de temas na barra superior')">
+          <img src="assets/screenshots/menu-temas.webp" alt="Menu de Temas">
+          <div class="shot-cap"><strong>Menu de Temas</strong><small>Alternância instantânea de paleta.</small></div>
+        </article>
+        <article class="glass-card shot-card" onclick="openLightbox('assets/screenshots/site-home.webp', 'Catálogo inicial estilo Jellyfin Web')">
+          <img src="assets/screenshots/site-home.webp" alt="Catálogo Home">
+          <div class="shot-cap"><strong>Catálogo Home</strong><small>Capas TMDB, séries e continuar assistindo.</small></div>
+        </article>
+        <article class="glass-card shot-card" onclick="openLightbox('assets/screenshots/site-mobile.webp', 'Interface responsiva no celular')">
+          <img src="assets/screenshots/site-mobile.webp" alt="Interface Mobile">
+          <div class="shot-cap"><strong>Versão Mobile</strong><small>Layout responsivo para smartphones.</small></div>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <div id="lightbox" role="dialog" aria-modal="true" aria-label="Visualização ampliada">
+    <button type="button" id="lightbox-close" aria-label="Fechar visualização">×</button>
+    <img id="lightbox-img" src="assets/brand/hero-driveflin.webp" alt="">
+    <div id="lightbox-caption"></div>
+  </div>
+
+  <footer>
+    <div class="wrap">
+      DriveFlin — Open Source (MIT) no Cloudflare Workers &amp; Google Drive ·
+      <a href="https://driveflin.org/" target="_blank" rel="noopener" style="color:var(--accent)">driveflin.org</a> ·
+      <a href="https://generator.driveflin.org" target="_blank" rel="noopener">OAuth Generator</a> ·
+      <a href="https://github.com/samucamg/DriveFlin" target="_blank" rel="noopener">GitHub DriveFlin</a> ·
+      <a href="https://github.com/samucamg/CineStream" target="_blank" rel="noopener">CineStream (Telegram + Transcode)</a>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      // 1. Navbar Theme Switcher (persisted in localStorage)
+      const orbs = document.querySelectorAll('.orb[data-theme]');
+      function setTheme(theme) {
+        const valid = ['orbita', 'esmeralda', 'carmesim'].includes(theme) ? theme : 'orbita';
+        document.documentElement.setAttribute('data-cine-theme', valid);
+        try { localStorage.setItem('driveflin_theme', valid); } catch (e) {}
+        orbs.forEach(o => o.classList.toggle('active', o.dataset.theme === valid));
+      }
+      orbs.forEach(o => o.addEventListener('click', () => setTheme(o.dataset.theme)));
+      try { setTheme(localStorage.getItem('driveflin_theme') || 'orbita'); } catch (e) { setTheme('orbita'); }
+
+      // 2. Simulator Tabs
+      const tabs = document.querySelectorAll('.sim-tab[data-sim]');
+      const panes = document.querySelectorAll('.sim-pane');
+      tabs.forEach(tab => {
+        tab.addEventListener('click', () => {
+          const target = tab.dataset.sim;
+          tabs.forEach(t => t.classList.toggle('active', t === tab));
+          panes.forEach(p => p.classList.toggle('active', p.id === 'pane-' + target));
+        });
+      });
+
+      // 3. Tab 1: Setup Worker & OAuth
+      const stepData = [
+        {
+          pct: 25,
+          status: 'Etapa 1/4 concluída',
+          lines: [
+            { cls: 'term-cmd', txt: '$ npm install' },
+            { cls: '', txt: '[NPM] Instalando hono@4.13.7, @fyears/rclone-crypt@0.0.7, wrangler@4.130.0...' },
+            { cls: 'term-ok', txt: '[OK] Dependências prontas em 4.2s.' }
+          ]
+        },
+        {
+          pct: 50,
+          status: 'D1 + KV provisionados',
+          lines: [
+            { cls: 'term-cmd', txt: '$ node installer/driveflin-setup.mjs' },
+            { cls: '', txt: '[D1] Criando banco jellyfin_db_prod e aplicando schema.sql (Users, Libraries, Items, UserData)...' },
+            { cls: 'term-ok', txt: '[KV] Namespace DRIVEFLIN_CONFIG vinculado ao wrangler.toml.' }
+          ]
+        },
+        {
+          pct: 75,
+          status: 'OAuth2 autorizado',
+          lines: [
+            { cls: 'term-cmd', txt: '→ Abrindo https://generator.driveflin.org (OAuth2 Flow)' },
+            { cls: '', txt: '[OAUTH] Escopo drive.readonly autorizado no Google Cloud Console.' },
+            { cls: 'term-ok', txt: '[KV] GDRIVE_CLIENT_ID, CLIENT_SECRET e REFRESH_TOKEN persistidos no DRIVEFLIN_CONFIG.' }
+          ]
+        },
+        {
+          pct: 100,
+          status: 'Worker online no Edge!',
+          lines: [
+            { cls: 'term-cmd', txt: '$ wrangler deploy --keep-vars' },
+            { cls: 'term-ok', txt: '[DEPLOY] Worker publicado em https://driveflin.seu-subdominio.workers.dev' },
+            { cls: 'term-warn', txt: '[CRON] Trigger 0 * * * * ativo · Login inicial: admin / admin' }
+          ]
+        }
+      ];
+      const stepBtns = document.querySelectorAll('#install-steps .step-btn');
+      const termLines = document.getElementById('term-lines');
+      const installBar = document.getElementById('install-bar');
+      const installPct = document.getElementById('install-pct');
+      const installStatus = document.getElementById('install-status');
+
+      function renderInstallStep(idx) {
+        stepBtns.forEach((b, i) => {
+          b.classList.toggle('active', i === idx);
+          b.classList.toggle('done', i <= idx);
+        });
+        const d = stepData[idx];
+        termLines.innerHTML = d.lines.map(l => `<div class="${l.cls}">${l.txt}</div>`).join('');
+        installBar.style.width = d.pct + '%';
+        installPct.textContent = 'Progresso: ' + d.pct + '%';
+        installStatus.textContent = d.status;
+      }
+      stepBtns.forEach((btn, idx) => btn.addEventListener('click', () => renderInstallStep(idx)));
+
+      let autoInstallTimer = null;
+      document.getElementById('btn-run-install').addEventListener('click', () => {
+        if (autoInstallTimer) clearInterval(autoInstallTimer);
+        let cur = 0;
+        renderInstallStep(0);
+        autoInstallTimer = setInterval(() => {
+          cur++;
+          if (cur >= stepData.length) {
+            clearInterval(autoInstallTimer);
+            return;
+          }
+          renderInstallStep(cur);
+        }, 950);
+      });
+
+      // 4. Tab 2: Jellyfin Web Theme Switcher
+      const jfMeta = {
+        orbita: {
+          badge: 'TEMA ÓRBITA · PADRÃO',
+          palette: 'Fundo #060912 · Destaque #00E5FF / #8B5CF6',
+          desc: 'Paleta espacial equilibrada com glassmorphism translúcido, ideal para monitores, notebooks e uso diário no navegador.'
+        },
+        aurora: {
+          badge: 'TEMA AURORA OLED · CONTRASTE INFINITO',
+          palette: 'Fundo #000000 · Destaque #38BDF8 / #818CF8',
+          desc: 'Preto absoluto #000000 projetado para painéis OLED e Smart TVs, economizando pixels e destacando capas com azul glacial.'
+        },
+        projetor: {
+          badge: 'TEMA PROJETOR · SALA ESCURA',
+          palette: 'Fundo #0B0608 · Destaque #F59E0B / #FB7185',
+          desc: 'Tons quentes âmbar e coral que reduzem o cansaço visual em projetores e ambientes totalmente escuros.'
+        }
+      };
+      document.querySelectorAll('[data-jfbtn]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const id = btn.dataset.jfbtn;
+          document.querySelectorAll('[data-jfbtn]').forEach(b => b.classList.toggle('active', b === btn));
+          document.getElementById('jf-preview').setAttribute('data-jf', id);
+          document.getElementById('jf-badge').textContent = jfMeta[id].badge;
+          document.getElementById('jf-palette-info').textContent = jfMeta[id].palette;
+          document.getElementById('jf-desc').textContent = jfMeta[id].desc;
+          document.getElementById('jf-token-readout').textContent = 'Tema ativo: ' + id;
+        });
+      });
+
+      // 5. Tab 3: DirectPlay & TMDB Simulator
+      const catalog = {
+        interstellar: {
+          title: 'Interstellar (2014)',
+          tmdb: 'TMDB #157336 · Match 99.6%',
+          s4k: '2160p.HEVC.HDR10.Atmos.mkv (28.4 GB)',
+          s1080: '1080p.H264.AAC.mp4 (4.2 GB)',
+          bitrate4k: '42.8 Mbps',
+          bitrate1080: '8.4 Mbps'
+        },
+        dune: {
+          title: 'Duna: Parte 2 (2024)',
+          tmdb: 'TMDB #693134 · Match 99.2%',
+          s4k: '2160p.DV.HEVC.mkv (31.0 GB)',
+          s1080: '1080p.WEB-DL.H264.mp4 (5.1 GB)',
+          bitrate4k: '46.2 Mbps',
+          bitrate1080: '9.6 Mbps'
+        },
+        severance: {
+          title: 'Severance · S02E01 (2025)',
+          tmdb: 'TMDB #95396 · Episódio Indexado',
+          s4k: 'S02E01.2160p.HDR10.mkv (6.8 GB)',
+          s1080: 'S02E01.1080p.H264.mp4 (1.9 GB)',
+          bitrate4k: '24.5 Mbps',
+          bitrate1080: '6.2 Mbps'
+        }
+      };
+      let curTitle = 'interstellar';
+      let curMs = '4k';
+      let cryptOn = true;
+      let dpPlaying = true;
+      let dpPct = 42;
+
+      function updatePlayerUI() {
+        const item = catalog[curTitle];
+        const is4k = curMs === '4k';
+        document.getElementById('dp-tmdb').textContent = item.tmdb;
+        document.getElementById('dp-title').textContent = item.title + (is4k ? ' — 2160p HEVC HDR10' : ' — 1080p H.264');
+        document.getElementById('ms-4k-name').textContent = item.s4k;
+        document.getElementById('ms-1080-name').textContent = item.s1080;
+        document.getElementById('dp-desc').textContent = cryptOn
+          ? 'Range: bytes=0-4194303 · Descriptografia Rclone-Crypt na borda em tempo real, zero disco local.'
+          : 'Range: bytes=0-4194303 · Arquivo aberto direto no Google Drive API v3 sem criptografia.';
+        document.getElementById('dp-crypt').textContent = cryptOn ? 'Rclone CTR Ativo' : 'Arquivo Plano';
+        document.getElementById('dp-range-lbl').textContent = `Range ${dpPct}% · ${is4k ? item.bitrate4k : item.bitrate1080}`;
+      }
+
+      document.querySelectorAll('[data-title]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('[data-title]').forEach(b => b.classList.toggle('active', b === btn));
+          curTitle = btn.dataset.title;
+          updatePlayerUI();
+        });
+      });
+
+      document.querySelectorAll('.ms-item[data-ms]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.ms-item[data-ms]').forEach(b => b.classList.toggle('active', b === btn));
+          curMs = btn.dataset.ms;
+          updatePlayerUI();
+        });
+      });
+
+      document.getElementById('btn-crypt-toggle').addEventListener('click', function () {
+        cryptOn = !cryptOn;
+        this.textContent = cryptOn ? '🔒 Rclone-Crypt: ATIVO' : '🔓 Rclone-Crypt: DESATIVADO';
+        this.style.color = cryptOn ? '#34d399' : '#fbbf24';
+        updatePlayerUI();
+      });
+
+      document.getElementById('dp-play-btn').addEventListener('click', function () {
+        dpPlaying = !dpPlaying;
+        this.textContent = dpPlaying ? '⏸ Pausar Stream' : '▶ Reproduzir Stream';
+      });
+
+      setInterval(() => {
+        if (!dpPlaying) return;
+        dpPct = dpPct >= 96 ? 10 : dpPct + 1;
+        document.getElementById('dp-seek').style.width = dpPct + '%';
+        updatePlayerUI();
+      }, 750);
+
+      // 6. Lightbox Modal (Esc, ×, click outside)
+      const lb = document.getElementById('lightbox');
+      const lbImg = document.getElementById('lightbox-img');
+      const lbCap = document.getElementById('lightbox-caption');
+      window.openLightbox = function (src, caption) {
+        lbImg.src = src;
+        lbImg.alt = caption || '';
+        lbCap.textContent = caption || '';
+        lb.classList.add('open');
+      };
+      function closeLightbox() { lb.classList.remove('open'); }
+      document.getElementById('lightbox-close').addEventListener('click', closeLightbox);
+      lb.addEventListener('click', (e) => { if (e.target === lb) closeLightbox(); });
+      document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeLightbox(); });
+    })();
+  </script>
+</body>
+</html>
