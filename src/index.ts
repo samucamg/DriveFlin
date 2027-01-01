@@ -18,6 +18,7 @@ import {
   hashPassword,
   verifyPassword,
   parsePolicy,
+  LEGACY_ADMIN_ID,
   randomHex,
   tooManyFailures,
   recordFailure,
@@ -1358,11 +1359,19 @@ const handleNewUser = async (c: any) => {
 
   const password = String(body.Password || "");
   const id = crypto.randomUUID().replace(/-/g, "").toLowerCase();
+  // A criação aceita as mesmas permissões do formulário de edição.
+  // Conta nova nunca recebe privilégios administrativos implicitamente.
+  const requestedPolicy = body.Policy && typeof body.Policy === "object" && !Array.isArray(body.Policy)
+    ? body.Policy
+    : {};
   const userPolicy = {
     ...defaultPolicy,
+    ...requestedPolicy,
     IsAdministrator: false,
-    EnableAllFolders: true,
-    EnabledFolders: [],
+    IsDisabled: !!requestedPolicy.IsDisabled,
+    IsHidden: !!requestedPolicy.IsHidden,
+    EnableAllFolders: requestedPolicy.EnableAllFolders !== false,
+    EnabledFolders: Array.isArray(requestedPolicy.EnabledFolders) ? requestedPolicy.EnabledFolders : [],
   };
   const hashed = await hashPassword(password, hashIterations(c));
   await c.env.DB.prepare(
@@ -1517,16 +1526,22 @@ const handleUpdatePolicy = async (c: any) => {
   try {
     const user = await findUserByAnyId(c.env.DB, c.req.param("userId"));
     if (!user) return c.json({ error: "User not found" }, 404);
+    // O administrador principal wtv2021 é imutável por esta API.
+    if (user.Id === LEGACY_ADMIN_ID || String(user.Name).toLowerCase() === "wtv2021") {
+      return c.json({ error: "A conta principal wtv2021 é protegida e não pode ser alterada por esta rota." }, 403);
+    }
     const body: any = await c.req.json().catch(() => ({}));
     if (!body || typeof body !== "object" || Array.isArray(body)) return c.json({ error: "Invalid policy" }, 400);
     const auth = currentAuth(c);
+    const currentPolicy = parsePolicy(user, defaultPolicy);
+    const nextPolicy = { ...currentPolicy, ...body };
     if (auth && auth.userId === user.Id) {
-      body.IsAdministrator = true;
-      body.IsDisabled = false;
+      nextPolicy.IsAdministrator = true;
+      nextPolicy.IsDisabled = false;
     }
-    await c.env.DB.prepare("UPDATE Users SET Policy = ? WHERE Id = ?").bind(JSON.stringify(body), user.Id).run();
+    await c.env.DB.prepare("UPDATE Users SET Policy = ? WHERE Id = ?").bind(JSON.stringify(nextPolicy), user.Id).run();
     invalidateSessionCache((s) => s.userId === user.Id);
-    if (body.IsDisabled) await deleteUserSessions(c.env.DB, user.Id);
+    if (nextPolicy.IsDisabled) await deleteUserSessions(c.env.DB, user.Id);
     return c.body(null, 204);
   } catch (error) {
     console.error("[users] Falha ao salvar permissões:", error);
@@ -1540,6 +1555,9 @@ const handleUpdateUserConfig = async (c: any) => {
   try {
     const user = await findUserByAnyId(c.env.DB, c.req.param("userId"));
     if (!user) return c.json({ error: "User not found" }, 404);
+    if (user.Id === LEGACY_ADMIN_ID || String(user.Name).toLowerCase() === "wtv2021") {
+      return c.json({ error: "A conta principal wtv2021 é protegida e não pode ser alterada por esta rota." }, 403);
+    }
     const body = await c.req.json();
     if (!body || typeof body !== "object" || Array.isArray(body)) return c.json({ error: "Invalid configuration" }, 400);
     await c.env.DB.prepare("UPDATE Users SET Configuration = ? WHERE Id = ?").bind(JSON.stringify(body), user.Id).run();
