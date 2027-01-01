@@ -78,6 +78,39 @@ async function syncAllFilesInTree(env: any, gdrive: any, rc: any, libraryId: str
   if (pending.length) await env.DB.batch(pending);
 }
 
+// Indexa bibliotecas sem tipo reconhecido sem descartar conteúdo: vídeos e áudio em qualquer nível.
+async function syncMixedMediaTree(env: any, gdrive: any, rc: any, libraryId: string, rootFolderId: string, seenIds: string[]) {
+  const queue = [rootFolderId];
+  const visited = new Set<string>();
+  const videoExt = /\.(mp4|mkv|avi|webm|m4v|mov|wmv|mpeg|mpg|m2ts)$/i;
+  const audioExt = /\.(mp3|flac|m4a|ogg|wav|aac|opus|wma)$/i;
+  let pending: any[] = [];
+  for (let cursor = 0; cursor < queue.length; cursor++) {
+    const folderId = queue[cursor];
+    if (visited.has(folderId)) continue;
+    visited.add(folderId);
+    const listing: any = await gdrive.listFolder(folderId);
+    for (const item of listing.files || []) {
+      const fileId = item.shortcutDetails?.targetId || item.id;
+      const mime = item.shortcutDetails?.targetMimeType || item.mimeType || "";
+      if (mime === "application/vnd.google-apps.folder") {
+        if (!visited.has(fileId)) queue.push(fileId);
+        continue;
+      }
+      let name = item.name || "";
+      try { name = await rc.decryptFileName(name); } catch (e) {}
+      const kind = mime.startsWith("audio/") || audioExt.test(name) ? "Audio"
+        : (mime.startsWith("video/") || videoExt.test(name) ? "Movie" : null);
+      if (!kind) continue;
+      const rowId = (kind === "Audio" ? "audio_" : "movie_") + fileId;
+      seenIds.push(rowId);
+      pending.push(env.DB.prepare("INSERT INTO Items (Id, ParentId, LibraryId, Type, Name, FileId, EncryptedName, Size, Uuid) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(Id) DO UPDATE SET Name=CASE WHEN Items.TmdbId IS NULL THEN excluded.Name ELSE Items.Name END, Size=excluded.Size, FileId=excluded.FileId, EncryptedName=excluded.EncryptedName, Uuid=excluded.Uuid").bind(rowId, libraryId, libraryId, kind, name, fileId, item.name, item.size || 0, toValidUuid(rowId)));
+      if (pending.length >= 50) { await env.DB.batch(pending); pending = []; }
+    }
+  }
+  if (pending.length) await env.DB.batch(pending);
+}
+
 // Discover series folders even when libraries contain arbitrary grouping folders (A-Z, genre, etc.).
 async function syncTvLibrary(env: any, gdrive: any, rc: any, libraryId: string, rootFolderId: string, seenIds: string[]) {
   const queue = [rootFolderId];
@@ -127,27 +160,40 @@ export async function runSync(env: any) {
   const gdrive = new GoogleDrive(env);
   const rc = new Cipher('base32');
   rc.dirNameEncrypt = false;
-  if (env.RCLONE_PASS) {
-    await rc.key(env.RCLONE_PASS, env.RCLONE_SALT || '');
-  }
+  if (env.RCLONE_PASS) await rc.key(env.RCLONE_PASS, env.RCLONE_SALT || '');
 
-  const { results: libraries } = await env.DB.prepare("SELECT * FROM Libraries").all();
+  const { results: libraries } = await env.DB.prepare("SELECT * FROM Libraries ORDER BY Name").all();
+  const summary: Array<{ libraryId: string; name: string; indexed: number; status: string }> = [];
+  const failures: string[] = [];
 
-  for (const lib of libraries) {
+  for (const lib of libraries || []) {
+    const libraryId = String(lib.Id || "");
+    const libraryName = String(lib.Name || libraryId || "Biblioteca");
+    const libraryFolderId = String(lib.FolderId || "");
+    if (!libraryId || !libraryFolderId) {
+      failures.push(`${libraryName}: biblioteca sem ID ou pasta configurada`);
+      continue;
+    }
+    if (libraryFolderId === "root" && gdrive.teamDriveId) {
+      failures.push(`${libraryName}: pasta raiz ambígua com Shared Drive configurado; configure o ID exato da pasta`);
+      continue;
+    }
+
     try {
-      const libraryId = lib.Id;
-      const libraryFolderId = lib.FolderId;
-      if (!libraryFolderId) continue;
-      // Skip libraries that silently point to "root" when a Shared Drive is
-      // configured  - "root" + teamDriveId = entire Shared Drive, not intended.
-      if (libraryFolderId === "root" && gdrive.teamDriveId) continue;
+      const collectionType = String(lib.CollectionType || "").toLowerCase().replace(/[^a-z]/g, "");
+      const normalizedName = libraryName.toLowerCase();
+      const isTvLib = ["tvshows", "tvshow", "series", "shows"].includes(collectionType)
+        || /serie|série|tv|show/.test(normalizedName);
+      const isMovieLib = ["movies", "movie", "homevideos", "homevideo", "moviesandtv"].includes(collectionType)
+        || /filme|movie|cinema|video/.test(normalizedName);
+      const isMusicLib = ["music", "audio", "musicvideos"].includes(collectionType)
+        || /musica|música|audio|áudio/.test(normalizedName);
 
-      const isMovieLib = (lib.CollectionType === 'movies') || lib.Name.toLowerCase().includes('filme');
-      const isTvLib = (lib.CollectionType === 'tvshows') || lib.Name.toLowerCase().includes('serie');
-      const isMusicLib = (lib.CollectionType === 'music') || lib.Name.toLowerCase().includes('musica');
-
+      // Verifica acesso e paginação da pasta-raiz antes de alterar o catálogo.
       const topList: any = await gdrive.listFolder(libraryFolderId);
-      if (!topList || !topList.files) continue;
+      if (!topList || !Array.isArray(topList.files)) {
+        throw new Error("Google Drive não retornou uma listagem válida da pasta raiz");
+      }
       const seenIds: string[] = [];
 
       if (isTvLib) {
@@ -156,33 +202,33 @@ export async function runSync(env: any) {
         await syncAllFilesInTree(env, gdrive, rc, libraryId, libraryFolderId, seenIds, "Movie");
       } else if (isMusicLib) {
         await syncAllFilesInTree(env, gdrive, rc, libraryId, libraryFolderId, seenIds, "Audio");
+      } else {
+        // Tipos novos/desconhecidos não são ignorados: indexa vídeo e áudio recursivamente.
+        await syncMixedMediaTree(env, gdrive, rc, libraryId, libraryFolderId, seenIds);
       }
 
-      // Cleanup items that are no longer in this library
-      if (seenIds.length > 0) {
-        const placeholders = seenIds.map(() => '?').join(',');
-        
-        // SQLite has a limit on parameters per query (usually 999 or 32766). 
-        // We can safely chunk it just in case, but usually a library has a few thousand items at most.
-        // Let's do a batch fetch of existing IDs and delete the missing ones to avoid limit issues.
-        const allLibItems: any = await env.DB.prepare("SELECT Id FROM Items WHERE LibraryId = ?").bind(libraryId).all();
-        const seenSet = new Set(seenIds);
-        const toDelete = (allLibItems.results || []).map((r: any) => r.Id).filter((id: string) => !seenSet.has(id));
-        
-        if (toDelete.length > 0) {
-          console.log(`Deleting ${toDelete.length} stale items from library ${libraryId}`);
-          // Chunk deletions
-          for (let i = 0; i < toDelete.length; i += 50) {
-            const chunk = toDelete.slice(i, i + 50);
-            const chunkPlaceholders = chunk.map(() => '?').join(',');
-            await env.DB.prepare(`DELETE FROM Items WHERE Id IN (${chunkPlaceholders})`).bind(...chunk).run();
-          }
-        }
+      // Só remove registros antigos depois de uma varredura completa sem erro.
+      const allLibItems: any = await env.DB.prepare("SELECT Id FROM Items WHERE LibraryId = ?").bind(libraryId).all();
+      const seenSet = new Set(seenIds);
+      const toDelete = (allLibItems.results || []).map((r: any) => r.Id).filter((id: string) => !seenSet.has(id));
+      for (let i = 0; i < toDelete.length; i += 50) {
+        const chunk = toDelete.slice(i, i + 50);
+        const placeholders = chunk.map(() => '?').join(',');
+        await env.DB.prepare(`DELETE FROM Items WHERE Id IN (${placeholders})`).bind(...chunk).run();
       }
 
-    } catch (err) {
-      console.error(`Error syncing library ${lib.Id}:`, err);
+      summary.push({ libraryId, name: libraryName, indexed: seenIds.length, status: "completed" });
+      console.log(`[sync] Biblioteca concluída: ${libraryName}; ${seenIds.length} itens indexados`);
+    } catch (err: any) {
+      const message = String(err?.message || err || "erro desconhecido");
+      failures.push(`${libraryName}: ${message}`);
+      summary.push({ libraryId, name: libraryName, indexed: 0, status: "failed" });
+      console.error(`[sync] Falha na biblioteca ${libraryName} (${libraryId}):`, err);
     }
+  }
+
+  if (failures.length) {
+    throw new Error(`Sincronização incompleta: ${failures.length} biblioteca(s) falharam. ${failures.join(" | ")}`);
   }
 
   // Background TMDB Metadata Enrichment
@@ -247,5 +293,5 @@ export async function runSync(env: any) {
     console.error("Error auto-fetching TMDB metadata:", err);
   }
 
-  return { success: true };
+  return { success: failures.length === 0, libraries: summary, totalIndexed: summary.reduce((n, item) => n + item.indexed, 0) };
 }
