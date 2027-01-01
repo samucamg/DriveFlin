@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="WTV Plus">
+<defs>
+ <clipPath id="circle"><circle cx="256" cy="256" r="254"/></clipPath>
+ <linearGradient id="paper" x2="0" y2="1"><stop stop-color="#fff"/><stop offset=".58" stop-color="#f8fafb"/><stop offset="1" stop-color="#dce2e8"/></linearGradient>
+ <linearGradient id="edge" x2="1" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#aeb9c5"/></linearGradient>
+ <filter id="shadow" x="-30%" y="-30%" width="160%" height="170%"><feGaussianBlur in="SourceAlpha" stdDeviation="8"/><feOffset dy="8"/><feComponentTransfer><feFuncA type="linear" slope=".24"/></feComponentTransfer><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+ <pattern id="gold" width="1" height="1"><rect width="1" height="1" fill="#bd853b"/></pattern>
+ <pattern id="distress" width="13" height="17" patternUnits="userSpaceOnUse"><path d="M1 3l3-1M8 7l2-2M4 13l2-1M11 15l1-2" stroke="#fff" stroke-width="2.2" opacity=".9"/></pattern>
+</defs>
+<g clip-path="url(#circle)">
+ <rect width="512" height="512" fill="#f7f8f8"/>
+ <g fill="none" stroke="#c18a43" stroke-width="5" opacity=".95">
+  <path d="M-30 70Q95 10 190 65T390 55T560 75"/><path d="M-35 105Q80 45 185 100T395 90T560 110"/>
+  <path d="M-45 390Q80 330 185 385T395 375T560 395"/><path d="M-40 430Q80 370 185 425T395 415T560 435"/>
+  <path d="M40 -20Q10 90 95 145T120 300T70 540"/><path d="M470 -20Q500 90 415 145T390 300T440 540"/>
+ </g>
+ <path d="M43 125L256 20 469 125V392L256 492 43 392Z" fill="#d6dde4" opacity=".8" filter="url(#shadow)"/>
+ <path d="M51 118L256 23 461 118V385L256 480 51 385Z" fill="url(#paper)" stroke="#e7ebef" stroke-width="5"/>
+ <path d="M65 130L256 45 447 130V370L256 458 65 370Z" fill="none" stroke="#fff" stroke-width="3" opacity=".9"/>
+ <g fill="#252525" font-family="Impact,'Arial Black',sans-serif" font-weight="900" text-anchor="middle" letter-spacing="-12">
+  <text x="244" y="315" font-size="150" textLength="320" lengthAdjust="spacingAndGlyphs">WTV</text>
+ </g>
+ <g fill="url(#distress)" opacity=".85" font-family="Impact,'Arial Black',sans-serif" font-weight="900" text-anchor="middle" letter-spacing="-12">
+  <text x="244" y="315" font-size="150" textLength="320" lengthAdjust="spacingAndGlyphs">WTV</text>
+ </g>
+ <text x="424" y="274" font-family="Arial,sans-serif" font-size="100" font-weight="700" fill="#080808" text-anchor="middle">+</text>
+</g></svg>
