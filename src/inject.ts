@@ -271,15 +271,53 @@ window.addEventListener('load', function () {
     if (!host) return;
     var panel = document.createElement('section');
     panel.id = 'wtv-download-center';
-    panel.setAttribute('aria-label', 'Aplicativos WTV+');
+    panel.setAttribute('aria-label', 'Downloads dos aplicativos WTV+');
     panel.style.cssText = 'max-width:520px;margin:22px auto 12px;padding:18px;border:1px solid rgba(224,174,55,.55);border-radius:18px;background:linear-gradient(145deg,rgba(25,22,17,.96),rgba(5,5,6,.96));box-shadow:0 12px 36px rgba(0,0,0,.4);color:#fff;text-align:center;';
     panel.innerHTML =
       '<div style="font-weight:800;font-size:19px;letter-spacing:.04em;color:#f3c65b;margin-bottom:5px">WTV+ • APLICATIVOS</div>' +
-      '<div style="font-size:13px;opacity:.8;margin-bottom:14px">Escolha a versão para seu aparelho</div>' +
+      '<div style="font-size:13px;opacity:.8;margin-bottom:14px">Escolha seu aparelho para baixar e instalar</div>' +
       '<div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center">' +
-      '<a href="' + TV_APK + '" style="flex:1 1 180px;padding:12px 14px;border-radius:11px;background:linear-gradient(135deg,#f8d878,#b77916);color:#17120a;font-weight:800;text-decoration:none">📺 Baixar WTV+ para TV</a>' +
-      '<a href="' + MOBILE_APK + '" style="flex:1 1 180px;padding:12px 14px;border-radius:11px;background:linear-gradient(135deg,#f8d878,#b77916);color:#17120a;font-weight:800;text-decoration:none">📱 Baixar WTV+ para celular</a>' +
-      '</div><div style="font-size:11px;opacity:.65;margin-top:11px">Instaladores Android oficiais do WTV+ hospedados no GitHub.</div>';
+      '<button type="button" data-wtv-download="tv" style="flex:1 1 180px;padding:13px 14px;border:0;border-radius:11px;background:linear-gradient(135deg,#f8d878,#b77916);color:#17120a;font-weight:800;cursor:pointer">📺 Baixar WTV+ para TV</button>' +
+      '<button type="button" data-wtv-download="mobile" style="flex:1 1 180px;padding:13px 14px;border:0;border-radius:11px;background:linear-gradient(135deg,#f8d878,#b77916);color:#17120a;font-weight:800;cursor:pointer">📱 Baixar WTV+ para celular</button>' +
+      '</div>' +
+      '<div id="wtv-download-status" role="status" aria-live="polite" style="display:none;margin-top:14px;font-size:12px;color:#f8d878"></div>' +
+      '<div style="font-size:11px;opacity:.65;margin-top:11px">Downloads diretos e seguros pelo GitHub.</div>';
+    panel.addEventListener('click', function (ev) {
+      var button = ev.target.closest('button[data-wtv-download]');
+      if (!button) return;
+      var kind = button.getAttribute('data-wtv-download');
+      var url = kind === 'tv' ? TV_APK : MOBILE_APK;
+      var label = kind === 'tv' ? 'WTV+ para TV' : 'WTV+ para celular';
+      var status = panel.querySelector('#wtv-download-status');
+      var buttons = panel.querySelectorAll('button[data-wtv-download]');
+      for (var i = 0; i < buttons.length; i++) {
+        buttons[i].disabled = true;
+        buttons[i].style.opacity = '.65';
+        buttons[i].style.cursor = 'wait';
+      }
+      status.style.display = 'block';
+      status.innerHTML = '<span style="display:inline-block;width:11px;height:11px;border:2px solid rgba(248,216,120,.35);border-top-color:#f8d878;border-radius:50%;vertical-align:-2px;margin-right:7px;animation:wtvDownloadSpin .8s linear infinite"></span>Preparando o download de ' + label + '…';
+      var style = document.getElementById('wtv-download-spinner-style');
+      if (!style) {
+        style = document.createElement('style');
+        style.id = 'wtv-download-spinner-style';
+        style.textContent = '@keyframes wtvDownloadSpin{to{transform:rotate(360deg)}}';
+        document.head.appendChild(style);
+      }
+      var link = document.createElement('a');
+      link.href = url;
+      link.download = kind === 'tv' ? 'WTV_PLUS_TV.apk' : 'WTV_PLUS_CELULAR.apk';
+      link.rel = 'noopener';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      status.textContent = 'Download solicitado. Acompanhe o progresso na área de downloads do seu aparelho.';
+      for (var j = 0; j < buttons.length; j++) {
+        buttons[j].disabled = false;
+        buttons[j].style.opacity = '1';
+        buttons[j].style.cursor = 'pointer';
+      }
+    });
     host.parentElement.insertBefore(panel, host.nextSibling);
   }
   function watch() {
@@ -292,7 +330,7 @@ window.addEventListener('load', function () {
   watch();
   window.addEventListener('load', watch);
   setInterval(addWtvDownloads, 1500);
-})();
+})();;
 </script>
 `;
 }
