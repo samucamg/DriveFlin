@@ -3,8 +3,10 @@ import { Cipher } from '@fyears/rclone-crypt';
 import { toValidUuid } from './index';
 
 const FOLDER_MIME = "application/vnd.google-apps.folder";
-const WALK_BATCH = 4;
-const SERIES_WALK_BATCH = 3;
+// Lotes moderados: avançam mais pastas por execução sem tentar percorrer a biblioteca inteira numa única invocação.
+// A fila persistente e o Cron do Worker retomam automaticamente o restante.
+const WALK_BATCH = 5;
+const SERIES_WALK_BATCH = 4;
 
 async function durableWalk(env: any, jobKey: string, rootId: string, visit: (folderId: string, enqueue: (id: string) => Promise<void>) => Promise<void>): Promise<boolean> {
   const db = env.DB;
