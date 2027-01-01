@@ -609,11 +609,16 @@ app.get("/web/*", async (c) => {
 // Rota para disparar o Sync manualmente (somente administrador)
 const handleManualSync = async (c: any) => {
   try {
-    await runSync(c.env);
-    return c.json({ message: "Sync completed successfully" });
+    const result = await runSync(c.env);
+    return c.json({
+      message: "Sincronização concluída",
+      success: result.success,
+      totalIndexed: result.totalIndexed,
+      libraries: result.libraries,
+    });
   } catch (e: any) {
     console.error("[sync] erro:", e);
-    return c.json({ error: "Sync failed" }, 500);
+    return c.json({ error: "Sincronização incompleta", details: String(e?.message || e) }, 500);
   }
 };
 app.get("/sync", handleManualSync);
