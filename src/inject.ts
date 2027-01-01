@@ -235,12 +235,13 @@ window.addEventListener('load', function () {
     var logos = document.querySelectorAll('img[src*="logo.svg"], img[src*="logo.png"], .headerLogo, .pageTitleWithLogo img');
     for (var i = 0; i < logos.length; i++) {
       var el = logos[i];
+      if (el.getAttribute('data-wtv-brand') === '1') continue;
       if (el.tagName === 'IMG') {
-        if (el.getAttribute('data-wtv-brand') === '1') continue;
         el.setAttribute('data-wtv-brand', '1');
         el.src = '/assets/brand/wtv-logo.svg';
         el.alt = 'WTV+';
       } else {
+        el.setAttribute('data-wtv-brand', '1');
         el.style.backgroundImage = 'url("/assets/brand/wtv-logo.svg")';
         el.style.backgroundRepeat = 'no-repeat';
         el.style.backgroundPosition = 'center';
