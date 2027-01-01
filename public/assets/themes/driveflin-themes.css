@@ -1,2 +1,76 @@
-/* Restauração visual: sem tema externo ou sobrescritas de interface.
-   O Jellyfin Web utiliza seu próprio CSS e layout nativos. */
+/* WTV+ Premium — camada visual sobre a interface nativa do Jellyfin.
+   Mantém os componentes, login, navegação e reprodução originais. */
+:root {
+  --df-accent: #e50924;
+  --df-bg: #080a10;
+  --df-panel: #11151f;
+}
+html, body, .backgroundContainer {
+  background-color: var(--df-bg) !important;
+}
+.skinHeader, .headerTop {
+  background: linear-gradient(180deg, rgba(5,7,12,.98), rgba(5,7,12,.72)) !important;
+  backdrop-filter: blur(18px);
+}
+.skinHeader h3, .pageTitle {
+  letter-spacing: .02em;
+}
+.emby-button, .raised, .emby-button-tv {
+  border-radius: 9px !important;
+}
+.button-submit, .raised.accent, .emby-button.raised.accent {
+  background: var(--df-accent) !important;
+}
+.cardBox {
+  border-radius: 12px !important;
+  overflow: visible;
+  transition: transform .22s ease, filter .22s ease, box-shadow .22s ease;
+}
+.cardImageContainer, .cardContent, .cardPadder {
+  border-radius: 11px !important;
+}
+.cardImageContainer {
+  overflow: hidden;
+  box-shadow: 0 9px 24px rgba(0,0,0,.34);
+}
+.cardImageContainer:after {
+  content: "";
+  position: absolute;
+  inset: 35% 0 0;
+  pointer-events: none;
+  background: linear-gradient(0deg, rgba(0,0,0,.3), transparent);
+}
+.cardBox:hover, .cardBox:focus-within {
+  transform: translateY(-5px) scale(1.025);
+  filter: saturate(1.08);
+}
+.cardBox:hover .cardImageContainer, .cardBox:focus-within .cardImageContainer {
+  box-shadow: 0 16px 35px rgba(0,0,0,.58), 0 0 0 1px rgba(229,9,36,.42);
+}
+.cardText, .cardText-secondary {
+  text-shadow: 0 2px 8px rgba(0,0,0,.85);
+}
+.itemsContainer {
+  scroll-padding-inline: 32px;
+}
+.emby-scrollbuttons button, .emby-button {
+  transition: background .18s ease, transform .18s ease, box-shadow .18s ease;
+}
+a:focus-visible, button:focus-visible, [role="button"]:focus-visible,
+.cardBox:focus-visible, .emby-button:focus-visible {
+  outline: 3px solid var(--df-accent) !important;
+  outline-offset: 4px !important;
+  box-shadow: 0 0 0 5px rgba(229,9,36,.2) !important;
+}
+.dialog, .actionSheet, .paperList {
+  background: rgba(16,19,28,.98) !important;
+  border: 1px solid rgba(255,255,255,.08);
+  border-radius: 14px !important;
+}
+@media (max-width: 700px) {
+  .cardBox { border-radius: 9px !important; }
+  .cardBox:hover { transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *:before, *:after { transition: none !important; scroll-behavior: auto !important; }
+}
