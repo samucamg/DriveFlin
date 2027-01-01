@@ -1,27 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="WTV Plus">
-<defs>
- <clipPath id="circle"><circle cx="256" cy="256" r="254"/></clipPath>
- <linearGradient id="paper" x2="0" y2="1"><stop stop-color="#fff"/><stop offset=".58" stop-color="#f8fafb"/><stop offset="1" stop-color="#dce2e8"/></linearGradient>
- <linearGradient id="edge" x2="1" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#aeb9c5"/></linearGradient>
- <filter id="shadow" x="-30%" y="-30%" width="160%" height="170%"><feGaussianBlur in="SourceAlpha" stdDeviation="8"/><feOffset dy="8"/><feComponentTransfer><feFuncA type="linear" slope=".24"/></feComponentTransfer><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>
- <pattern id="gold" width="1" height="1"><rect width="1" height="1" fill="#bd853b"/></pattern>
- <pattern id="distress" width="13" height="17" patternUnits="userSpaceOnUse"><path d="M1 3l3-1M8 7l2-2M4 13l2-1M11 15l1-2" stroke="#fff" stroke-width="2.2" opacity=".9"/></pattern>
-</defs>
-<g clip-path="url(#circle)">
- <rect width="512" height="512" fill="#f7f8f8"/>
- <g fill="none" stroke="#c18a43" stroke-width="5" opacity=".95">
-  <path d="M-30 70Q95 10 190 65T390 55T560 75"/><path d="M-35 105Q80 45 185 100T395 90T560 110"/>
-  <path d="M-45 390Q80 330 185 385T395 375T560 395"/><path d="M-40 430Q80 370 185 425T395 415T560 435"/>
-  <path d="M40 -20Q10 90 95 145T120 300T70 540"/><path d="M470 -20Q500 90 415 145T390 300T440 540"/>
- </g>
- <path d="M43 125L256 20 469 125V392L256 492 43 392Z" fill="#d6dde4" opacity=".8" filter="url(#shadow)"/>
- <path d="M51 118L256 23 461 118V385L256 480 51 385Z" fill="url(#paper)" stroke="#e7ebef" stroke-width="5"/>
- <path d="M65 130L256 45 447 130V370L256 458 65 370Z" fill="none" stroke="#fff" stroke-width="3" opacity=".9"/>
- <g fill="#252525" font-family="Impact,'Arial Black',sans-serif" font-weight="900" text-anchor="middle" letter-spacing="-12">
-  <text x="244" y="315" font-size="150" textLength="320" lengthAdjust="spacingAndGlyphs">WTV</text>
- </g>
- <g fill="url(#distress)" opacity=".85" font-family="Impact,'Arial Black',sans-serif" font-weight="900" text-anchor="middle" letter-spacing="-12">
-  <text x="244" y="315" font-size="150" textLength="320" lengthAdjust="spacingAndGlyphs">WTV</text>
- </g>
- <text x="424" y="274" font-family="Arial,sans-serif" font-size="100" font-weight="700" fill="#080808" text-anchor="middle">+</text>
-</g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<defs><linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff0a0"/><stop offset=".32" stop-color="#f4c64f"/><stop offset=".68" stop-color="#a96108"/><stop offset="1" stop-color="#ffe17b"/></linearGradient><linearGradient id="side" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#704006"/><stop offset=".5" stop-color="#f5c24d"/><stop offset="1" stop-color="#6e3d05"/></linearGradient></defs>
+<rect width="512" height="512" rx="112" fill="#080808"/><rect x="8" y="8" width="496" height="496" rx="104" fill="#171717" stroke="#292929" stroke-width="3"/>
+<path d="M76 126 C112 126 142 128 168 134 L221 354 C228 386 245 389 261 355 L301 245 C318 199 344 192 367 224 L405 353 C413 379 430 378 439 349 L474 129 C447 127 425 129 405 137 L379 301 L351 211 C334 158 287 157 267 211 L220 342 L177 171 C168 139 145 127 119 127Z" fill="url(#gold)" stroke="#ffdf79" stroke-width="5" stroke-linejoin="round"/>
+<path d="M76 126 C102 126 119 128 137 133 L192 354 C205 404 239 417 269 374 L319 241 C330 212 344 207 358 233 L398 354 C414 405 451 396 466 350 L474 129" fill="none" stroke="url(#side)" stroke-width="17" opacity=".72"/>
+<g fill="#171717" transform="rotate(-12 140 250)"><rect x="105" y="151" width="25" height="36" rx="5"/><rect x="121" y="218" width="25" height="36" rx="5"/><rect x="139" y="286" width="25" height="36" rx="5"/><rect x="157" y="351" width="25" height="36" rx="5"/></g>
+<g fill="#171717" transform="rotate(10 414 250)"><rect x="395" y="151" width="48" height="32" rx="5"/><rect x="389" y="211" width="48" height="54" rx="5"/><rect x="377" y="291" width="48" height="54" rx="5"/></g>
+<text x="424" y="450" font-family="Arial,sans-serif" font-size="54" font-weight="900" fill="#f5c64e" text-anchor="middle">+</text></svg>
