@@ -665,3 +665,92 @@ html[data-df-theme="aurora"] {
     background: rgba(8,10,14,.78) !important;
   }
 }
+
+
+/* ==========================================================================
+   WTV+ — tela de entrada (Jellyfin Web). Apenas apresentação; autenticação
+   continua sendo processada pelos formulários e endpoints originais.
+   ========================================================================== */
+#loginPage {
+  min-height: 100vh !important;
+  background:
+    radial-gradient(ellipse at 18% 20%, rgba(229,185,79,.15), transparent 42%),
+    radial-gradient(ellipse at 85% 78%, rgba(28,90,145,.18), transparent 46%),
+    linear-gradient(135deg, #05070b 0%, #10151d 52%, #050609 100%) !important;
+  color: #f7f7f7 !important;
+}
+#loginPage .padded-left.padded-right.padded-bottom-page {
+  width: min(92vw, 440px) !important;
+  max-width: 440px !important;
+  margin: 4vh auto !important;
+  padding: 34px clamp(22px, 5vw, 42px) !important;
+  background: rgba(9,12,17,.72) !important;
+  border: 1px solid rgba(255,255,255,.13) !important;
+  border-radius: 18px !important;
+  box-shadow: 0 24px 80px rgba(0,0,0,.55), 0 0 42px rgba(229,185,79,.08) !important;
+  -webkit-backdrop-filter: blur(22px) saturate(135%) !important;
+  backdrop-filter: blur(22px) saturate(135%) !important;
+}
+#loginPage .readOnlyContent,
+#loginPage form { width: 100% !important; max-width: 100% !important; }
+#loginPage h1 {
+  font-size: 0 !important;
+  text-align: center !important;
+  margin: 0 auto 22px !important;
+  min-height: 76px !important;
+}
+#loginPage h1::before {
+  content: "";
+  display: block;
+  width: min(210px, 64vw);
+  height: 76px;
+  margin: 0 auto;
+  background: url("/assets/brand/wtv-logo.svg") center / contain no-repeat;
+  filter: drop-shadow(0 8px 22px rgba(0,0,0,.42));
+}
+#loginPage .inputContainer { margin: 16px 0 !important; }
+#loginPage .inputLabel,
+#loginPage label { color: #d9dce2 !important; font-weight: 600 !important; }
+#loginPage input.emby-input,
+#loginPage .emby-input {
+  min-height: 48px !important;
+  padding: 12px 14px !important;
+  color: #fff !important;
+  background: rgba(255,255,255,.075) !important;
+  border: 1px solid rgba(255,255,255,.16) !important;
+  border-radius: 9px !important;
+}
+#loginPage .emby-input:focus {
+  border-color: #e5b94f !important;
+  box-shadow: 0 0 0 3px rgba(229,185,79,.16) !important;
+}
+#loginPage .emby-button,
+#loginPage .raised,
+#loginPage .button-submit {
+  min-height: 46px !important;
+  border-radius: 9px !important;
+}
+#loginPage .button-submit,
+#loginPage .raised.button-submit,
+#loginPage .emby-button.raised {
+  background: linear-gradient(135deg,#f2cb68,#c99436) !important;
+  color: #17130a !important;
+  font-weight: 800 !important;
+  border: 0 !important;
+}
+#loginPage .button-submit:hover,
+#loginPage .raised.button-submit:hover { filter: brightness(1.08); }
+#loginPage .fieldDescription,
+#loginPage .disclaimer,
+#loginPage .visualLoginForm { color: #aeb5c0 !important; }
+@media (max-width: 600px) {
+  #loginPage { padding: 18px 0 !important; }
+  #loginPage .padded-left.padded-right.padded-bottom-page {
+    width: calc(100vw - 28px) !important;
+    margin: 3vh auto !important;
+    padding: 26px 20px !important;
+    border-radius: 15px !important;
+  }
+  #loginPage h1 { min-height: 66px !important; }
+  #loginPage h1::before { height: 66px; width: 180px; }
+}
