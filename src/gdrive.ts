@@ -66,11 +66,13 @@ export class GoogleDrive {
     return this.accessToken || '';
   }
 
-  async listFolder(rawFolderId: string = 'root') {
+  /**
+   * Itera os arquivos página a página. Não acumula a pasta inteira na memória.
+   * O chamador pode processar cada item antes de buscar a próxima página.
+   */
+  async *iterateFolder(rawFolderId: string = 'root'): AsyncGenerator<any, void, unknown> {
     const idMatch = rawFolderId.match(/[-\w]{25,}/);
-    // Evita injeção na query do Drive (aspas/barras) quando o valor não é um ID.
     const folderId = idMatch ? idMatch[0] : String(rawFolderId).replace(/['\\]/g, "");
-
     const token = await this.getAccessToken();
     const fields = "nextPageToken,files(id,name,mimeType,size,createdTime,driveId,shortcutDetails(targetId,targetMimeType))";
     const params = new URLSearchParams({
@@ -79,9 +81,6 @@ export class GoogleDrive {
       includeItemsFromAllDrives: "true",
       supportsAllDrives: "true",
     });
-
-    // A Shared Drive root is only selected when its ID is explicit.
-    // The ordinary "root" remains the user's My Drive root.
     if (folderId === this.teamDriveId && this.teamDriveId) {
       params.set("q", "'" + this.teamDriveId + "' in parents and trashed=false");
       params.set("corpora", "drive");
@@ -93,20 +92,12 @@ export class GoogleDrive {
       params.set("q", "'root' in parents and trashed=false");
     }
     let urlBase = "https://www.googleapis.com/drive/v3/files?" + params.toString();
-
-    let allFiles: any[] = [];
     let pageToken: string | null = null;
-    let anySuccess = false;
-
     do {
       let url = urlBase;
       if (pageToken) url += "&pageToken=" + encodeURIComponent(pageToken);
-      
-      let res = await fetch(url, {
-        headers: { Authorization: "Bearer " + token }
-      });
-      
-      if (!res.ok && folderId === 'root' && !pageToken) {
+      let res = await fetch(url, { headers: { Authorization: "Bearer " + token } });
+      if (!res.ok && folderId === "root" && !pageToken) {
         const fallback = new URLSearchParams({
           pageSize: "1000",
           q: "'root' in parents and trashed=false",
@@ -115,24 +106,23 @@ export class GoogleDrive {
           supportsAllDrives: "true",
         });
         urlBase = "https://www.googleapis.com/drive/v3/files?" + fallback.toString();
-        res = await fetch(urlBase, {
-          headers: { Authorization: "Bearer " + token }
-        });
+        res = await fetch(urlBase, { headers: { Authorization: "Bearer " + token } });
       }
-
       if (!res.ok) {
-        throw new Error("Failed to list folder: " + await res.text());
+        const detail = await res.text().catch(() => "");
+        throw new Error("Failed to list folder (" + res.status + "): " + detail.slice(0, 300));
       }
-
       const data: any = await res.json();
-      anySuccess = true;
-      if (data.files && data.files.length > 0) {
-        allFiles = allFiles.concat(data.files);
-      }
+      for (const file of (data.files || [])) yield file;
       pageToken = data.nextPageToken || null;
     } while (pageToken);
+  }
 
-    return { files: allFiles };
+  // Compatibilidade com consumidores antigos; novos fluxos devem usar iterateFolder.
+  async listFolder(rawFolderId: string = 'root') {
+    const files: any[] = [];
+    for await (const file of this.iterateFolder(rawFolderId)) files.push(file);
+    return { files };
   }
 
   async uploadFile(fileName: string, mimeType: string, parentFolderId: string, streamOrBuffer: any): Promise<string> {
