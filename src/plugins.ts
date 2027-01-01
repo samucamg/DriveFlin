@@ -80,7 +80,7 @@ export function registerPluginRoutes(app: any): void {
     <p><a href="/setup">← Voltar ao Setup</a></p><h1>Gerenciador de Plugins</h1><p class="muted">Instale, ative, desative e remova extensões registradas. Repositórios externos fornecem manifestos JSON; código remoto nunca é executado diretamente pelo Worker.</p>
     <section class="panel"><h2>Plugins instalados (${installedRows.length})</h2><table><thead><tr><th>Plugin</th><th>Estado</th><th>Origem</th><th>Ações</th></tr></thead><tbody>${rows || '<tr><td colspan="4">Nenhum plugin instalado.</td></tr>'}</tbody></table></section>
     <section class="panel"><h2>Catálogo disponível (${catalogRows.length})</h2><table><thead><tr><th>Plugin</th><th>Descrição</th><th>Ação</th></tr></thead><tbody>${catalogHtml || '<tr><td colspan="3">Nenhum plugin no catálogo. Adicione um repositório HTTPS e atualize o catálogo.</td></tr>'}</tbody></table></section>
-    <section class="panel"><h2>Repositórios de plugins</h2><form class="inline" method="POST" action="/setup/plugins/repository/add"><input name="name" placeholder="Nome do repositório" required maxlength="100"><input name="url" type="url" placeholder="https://exemplo.com/plugins.json" required><button>Adicionar repositório</button></form><table><thead><tr><th>Repositório</th><th>Status</th><th>Ações</th></tr></thead><tbody>${repoHtml || '<tr><td colspan="3">Nenhum repositório cadastrado.</td></tr>'}</tbody></table></section>
+    <section class="panel"><h2>Repositórios de plugins</h2><form class="inline" method="POST" action="/setup/plugins/refresh-all"><button>Atualizar todos os catálogos</button></form><form class="inline" method="POST" action="/setup/plugins/repository/add"><input name="name" placeholder="Nome do repositório" required maxlength="100"><input name="url" type="url" placeholder="https://exemplo.com/plugins.json" required><button>Adicionar repositório</button></form><table><thead><tr><th>Repositório</th><th>Status</th><th>Ações</th></tr></thead><tbody>${repoHtml || '<tr><td colspan="3">Nenhum repositório cadastrado.</td></tr>'}</tbody></table></section>
     <section class="panel"><strong>Segurança e compatibilidade</strong><p class="muted">Este primeiro núcleo gerencia instalação e estado dos plugins, mas não executa scripts baixados de terceiros. Para uma extensão executar funções no DriveFlin, ela precisa de um adaptador nativo revisado e incluído no código do projeto. Isso evita conceder acesso irrestrito ao Google Drive e às credenciais do servidor a um pacote externo.</p></section>
     </main></html>`;
     return c.html(html);
@@ -95,6 +95,39 @@ export function registerPluginRoutes(app: any): void {
     const id = "repo_" + Array.from(new TextEncoder().encode(url.toString())).map((b) => b.toString(16).padStart(2, "0")).join("").slice(0, 48);
     try { await db.prepare("INSERT INTO PluginRepositories (Id, Name, Url) VALUES (?, ?, ?)").bind(id, name, url.toString()).run(); }
     catch { return c.text("Repositório já cadastrado ou inválido.", 409); }
+    return c.redirect("/setup/plugins");
+  });
+
+
+  app.post("/setup/plugins/refresh-all", async (c: any) => {
+    const db = c.env.DB; await ensurePluginTables(db);
+    const result = await db.prepare("SELECT * FROM PluginRepositories ORDER BY Name").all();
+    const repos = result.results || [];
+    for (const repo of repos) {
+      try {
+        const url = safeManifestUrl(String(repo.Url || ""));
+        if (!url) throw new Error("URL HTTPS inválida");
+        const response = await fetch(url.toString(), { headers: { Accept: "application/json" }, redirect: "error", signal: AbortSignal.timeout(10000) });
+        if (!response.ok) throw new Error("HTTP " + response.status);
+        const raw = await response.text();
+        if (new TextEncoder().encode(raw).byteLength > 1000000) throw new Error("Manifesto excede 1 MB");
+        const data: any = JSON.parse(raw);
+        if (!Array.isArray(data.plugins) || data.plugins.length > 200) throw new Error("Manifesto inválido");
+        await db.prepare("DELETE FROM PluginCatalog WHERE RepositoryId = ?").bind(repo.Id).run();
+        for (const p of data.plugins) {
+          const pid = String(p?.id || "").trim();
+          const name = String(p?.name || "").trim();
+          const version = String(p?.version || "").trim();
+          if (!validId(pid) || !name || !version) continue;
+          const manifest = JSON.stringify({ id: pid, name, version, description: String(p.description || "").slice(0, 1000), author: String(p.author || "").slice(0, 120), homepage: String(p.homepage || "").slice(0, 500), permissions: Array.isArray(p.permissions) ? p.permissions.slice(0, 20).map(String) : [] });
+          await db.prepare("INSERT OR REPLACE INTO PluginCatalog (Id, RepositoryId, Name, Version, Description, Author, Homepage, Manifest, UpdatedAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)")
+            .bind(pid, repo.Id, name.slice(0, 120), version.slice(0, 40), String(p.description || "").slice(0, 1000), String(p.author || "").slice(0, 120), String(p.homepage || "").slice(0, 500), manifest).run();
+        }
+        await db.prepare("UPDATE PluginRepositories SET LastChecked = CURRENT_TIMESTAMP, Status = ? WHERE Id = ?").bind("ok", repo.Id).run();
+      } catch {
+        await db.prepare("UPDATE PluginRepositories SET LastChecked = CURRENT_TIMESTAMP, Status = ? WHERE Id = ?").bind("erro", repo.Id).run();
+      }
+    }
     return c.redirect("/setup/plugins");
   });
 
