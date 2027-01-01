@@ -684,35 +684,59 @@ app.get("/setup", async (c) => {
 });
 
 app.post("/setup/theme", async (c) => {
-  const body = await c.req.parseBody();
-  const theme = String(body.theme || "");
-  if (!isThemeId(theme)) return c.text("Tema inválido", 400);
-  await c.env.DB.prepare(
-    "INSERT INTO Config (Key, Value) VALUES ('DriveFlinTheme', ?) ON CONFLICT(Key) DO UPDATE SET Value = excluded.Value",
-  ).bind(theme).run();
-  return c.redirect("/setup");
+  try {
+    const body = await c.req.parseBody();
+    const theme = String(body.theme || "");
+    if (!isThemeId(theme)) return c.text("Tema inválido", 400);
+    const result = await c.env.DB.prepare(
+      "INSERT INTO Config (Key, Value) VALUES ('DriveFlinTheme', ?) ON CONFLICT(Key) DO UPDATE SET Value = excluded.Value",
+    ).bind(theme).run();
+    if (result.success === false) throw new Error("D1 recusou salvar o tema");
+    return c.redirect("/setup");
+  } catch (error) {
+    console.error("[setup] Falha ao salvar tema:", error);
+    return c.text("Não foi possível salvar o tema. O banco não confirmou a gravação; tente novamente mais tarde.", 503);
+  }
 });
 
 app.post("/setup/add", async (c) => {
-  const body = await c.req.parseBody();
-  const libId = String(body.id || "").trim();
-  if (!/^[A-Za-z0-9_.-]{1,80}$/.test(libId) || !body.name || !body.folderId) {
-    return c.text("Dados inválidos", 400);
+  try {
+    const body = await c.req.parseBody();
+    const libId = String(body.id || "").trim();
+    const name = String(body.name || "").trim();
+    const folderId = String(body.folderId || "").trim();
+    if (!/^[A-Za-z0-9_.-]{1,80}$/.test(libId) || !name || !folderId) return c.text("Dados inválidos", 400);
+    const result = await c.env.DB.prepare(
+      "INSERT INTO Libraries (Id, Name, FolderId, Uuid) VALUES (?, ?, ?, ?)",
+    ).bind(libId, name, folderId, toValidUuid(libId)).run();
+    if (result.success === false) throw new Error("D1 recusou cadastrar a biblioteca");
+    return c.redirect("/setup");
+  } catch (error) {
+    console.error("[setup] Falha ao cadastrar biblioteca:", error);
+    return c.text("Não foi possível cadastrar a biblioteca. Verifique o limite de gravações do D1 e tente novamente.", 503);
   }
-  await c.env.DB.prepare(
-    "INSERT INTO Libraries (Id, Name, FolderId, Uuid) VALUES (?, ?, ?, ?)",
-  )
-    .bind(libId, body.name, body.folderId, toValidUuid(libId))
-    .run();
-  return c.redirect("/setup");
 });
 
 app.post("/setup/delete", async (c) => {
-  const body = await c.req.parseBody();
-  await c.env.DB.prepare("DELETE FROM Libraries WHERE Id = ?")
-    .bind(body.id)
-    .run();
-  return c.redirect("/setup");
+  try {
+    const body = await c.req.parseBody();
+    const id = String(body.id || "").trim();
+    if (!id) return c.text("ID da biblioteca não informado", 400);
+    const exists = await c.env.DB.prepare("SELECT Id FROM Libraries WHERE Id = ?").bind(id).first();
+    if (!exists) return c.text("Biblioteca não encontrada", 404);
+    // Limpeza coordenada: só remove os itens e filas desta biblioteca.
+    const result = await c.env.DB.batch([
+      c.env.DB.prepare("DELETE FROM SyncQueue WHERE JobKey LIKE ?").bind(id + ":%"),
+      c.env.DB.prepare("DELETE FROM SyncJobs WHERE JobKey LIKE ?").bind(id + ":%"),
+      c.env.DB.prepare("DELETE FROM Items WHERE LibraryId = ?").bind(id),
+      c.env.DB.prepare("DELETE FROM Libraries WHERE Id = ?").bind(id),
+    ]);
+    if (result.some((item: any) => item?.success === false)) throw new Error("D1 recusou remover a biblioteca");
+    return c.redirect("/setup");
+  } catch (error) {
+    console.error("[setup] Falha ao remover biblioteca:", error);
+    return c.text("Não foi possível remover a biblioteca. Nenhum sucesso foi informado sem confirmação do D1; tente novamente quando o banco estiver disponível.", 503);
+  }
 });
 
 // JELLYFIN MOCK API
@@ -805,21 +829,32 @@ const defaultBrandingConfig = {
 app.get("/Branding/Configuration", async (c) => {
   try {
     const row: any = await c.env.DB.prepare("SELECT Value FROM Config WHERE Key = 'BrandingConfig'").first();
-    if (row && row.Value) {
-      return c.json({ ...defaultBrandingConfig, ...JSON.parse(row.Value) });
+    if (!row?.Value) return c.json(defaultBrandingConfig);
+    const saved = JSON.parse(String(row.Value));
+    if (!saved || typeof saved !== "object" || Array.isArray(saved)) {
+      console.error("[config] BrandingConfig inválida no D1");
+      return c.json({ error: "Configuração de marcação inválida no banco" }, 500);
     }
-  } catch (e) {}
-  return c.json(defaultBrandingConfig);
+    return c.json({ ...defaultBrandingConfig, ...saved });
+  } catch (error) {
+    console.error("[config] Falha ao carregar BrandingConfig:", error);
+    return c.json({ error: "Não foi possível carregar a configuração; os dados existentes foram preservados." }, 503);
+  }
 });
 
 app.post("/Branding/Configuration", async (c) => {
   try {
     const body = await c.req.json();
-    await c.env.DB.prepare(
+    if (!body || typeof body !== "object" || Array.isArray(body)) return c.json({ error: "Formato de configuração inválido" }, 400);
+    const result = await c.env.DB.prepare(
       "INSERT INTO Config (Key, Value) VALUES ('BrandingConfig', ?) ON CONFLICT(Key) DO UPDATE SET Value = excluded.Value"
     ).bind(JSON.stringify(body)).run();
-  } catch (e) {}
-  return c.body(null, 204);
+    if (result.success === false) throw new Error("D1 recusou a gravação de BrandingConfig");
+    return c.body(null, 204);
+  } catch (error) {
+    console.error("[config] Falha ao salvar BrandingConfig:", error);
+    return c.json({ error: "Não foi possível salvar a configuração. O banco recusou a gravação; tente novamente após liberar a cota do D1." }, 503);
+  }
 });
 
 app.get("/Branding/Css", async (c) => {
@@ -901,11 +936,16 @@ app.get("/System/Configuration", async (c) => {
 app.post("/System/Configuration", async (c) => {
   try {
     const body = await c.req.json();
-    await c.env.DB.prepare(
+    if (!body || typeof body !== "object" || Array.isArray(body)) return c.json({ error: "Formato de configuração inválido" }, 400);
+    const result = await c.env.DB.prepare(
       "INSERT INTO Config (Key, Value) VALUES ('SystemConfig', ?) ON CONFLICT(Key) DO UPDATE SET Value = excluded.Value"
     ).bind(JSON.stringify(body)).run();
-  } catch (e) {}
-  return c.body(null, 204);
+    if (result.success === false) throw new Error("D1 recusou a gravação de SystemConfig");
+    return c.body(null, 204);
+  } catch (error) {
+    console.error("[config] Falha ao salvar SystemConfig:", error);
+    return c.json({ error: "Não foi possível salvar as configurações. Nenhum dado existente foi apagado; verifique a disponibilidade/cota do D1." }, 503);
+  }
 });
 
 app.get("/System/Configuration/:key", async (c) => {
@@ -921,13 +961,19 @@ app.get("/System/Configuration/:key", async (c) => {
 
 app.post("/System/Configuration/:key", async (c) => {
   const key = c.req.param("key");
+  if (!/^[A-Za-z0-9_.-]{1,100}$/.test(key)) return c.json({ error: "Chave de configuração inválida" }, 400);
   try {
     const body = await c.req.json();
-    await c.env.DB.prepare(
+    if (!body || typeof body !== "object" || Array.isArray(body)) return c.json({ error: "Formato de configuração inválido" }, 400);
+    const result = await c.env.DB.prepare(
       "INSERT INTO Config (Key, Value) VALUES (?, ?) ON CONFLICT(Key) DO UPDATE SET Value = excluded.Value"
     ).bind(`SystemConfig_${key}`, JSON.stringify(body)).run();
-  } catch (e) {}
-  return c.body(null, 204);
+    if (result.success === false) throw new Error("D1 recusou a gravação da configuração " + key);
+    return c.body(null, 204);
+  } catch (error) {
+    console.error("[config] Falha ao salvar configuração individual:", key, error);
+    return c.json({ error: "Não foi possível salvar esta configuração. Os dados existentes foram preservados." }, 503);
+  }
 });
 
 app.get("/Localization/Options", (c) =>
@@ -1486,11 +1532,18 @@ app.post("/Users/:userId/Policy", handleUpdatePolicy);
 app.post("/users/:userId/policy", handleUpdatePolicy);
 
 const handleUpdateUserConfig = async (c: any) => {
-  const user = await findUserByAnyId(c.env.DB, c.req.param("userId"));
-  if (!user) return c.json({ error: "User not found" }, 404);
-  const body = await c.req.json().catch(() => ({}));
-  await c.env.DB.prepare("UPDATE Users SET Configuration = ? WHERE Id = ?").bind(JSON.stringify(body), user.Id).run();
-  return c.body(null, 204);
+  try {
+    const user = await findUserByAnyId(c.env.DB, c.req.param("userId"));
+    if (!user) return c.json({ error: "User not found" }, 404);
+    const body = await c.req.json();
+    if (!body || typeof body !== "object" || Array.isArray(body)) return c.json({ error: "Invalid configuration" }, 400);
+    const result = await c.env.DB.prepare("UPDATE Users SET Configuration = ? WHERE Id = ?").bind(JSON.stringify(body), user.Id).run();
+    if (result.success === false) throw new Error("D1 recusou salvar a configuração do usuário");
+    return c.body(null, 204);
+  } catch (error) {
+    console.error("[users] Falha ao salvar configuração do usuário:", error);
+    return c.json({ error: "Não foi possível salvar a configuração do usuário. Os dados anteriores foram preservados." }, 503);
+  }
 };
 app.post("/Users/:userId/Configuration", handleUpdateUserConfig);
 app.post("/users/:userId/configuration", handleUpdateUserConfig);
@@ -1535,18 +1588,23 @@ app.post("/Users/:userId/Password", (c) => handleChangePassword(c, c.req.param("
 app.post("/users/:userId/password", (c) => handleChangePassword(c, c.req.param("userId")));
 
 const handleDeleteUser = async (c: any) => {
-  const user = await findUserByAnyId(c.env.DB, c.req.param("userId"));
-  if (!user) return c.body(null, 204);
-  const auth = currentAuth(c);
-  if (user.Id === DEFAULT_ADMIN_ID || (auth && auth.userId === user.Id)) {
-    return c.json({ error: "Cannot delete this user" }, 400);
+  try {
+    const user = await findUserByAnyId(c.env.DB, c.req.param("userId"));
+    if (!user) return c.body(null, 204);
+    const auth = currentAuth(c);
+    if (user.Id === DEFAULT_ADMIN_ID || (auth && auth.userId === user.Id)) return c.json({ error: "Cannot delete this user" }, 400);
+    const result = await c.env.DB.batch([
+      c.env.DB.prepare("DELETE FROM Sessions WHERE UserId = ?").bind(user.Id),
+      c.env.DB.prepare("DELETE FROM UserItemData WHERE UserId = ? OR UserId = ?").bind(user.Id, toValidUuid(user.Id)),
+      c.env.DB.prepare("DELETE FROM Users WHERE Id = ?").bind(user.Id),
+    ]);
+    if (result.some((item: any) => item?.success === false)) throw new Error("D1 recusou remover o usuário");
+    invalidateSessionCache((s) => s.userId === user.Id);
+    return c.body(null, 204);
+  } catch (error) {
+    console.error("[users] Falha ao remover usuário:", error);
+    return c.json({ error: "Não foi possível remover o usuário. O banco não confirmou a operação; os registros foram preservados." }, 503);
   }
-  await deleteUserSessions(c.env.DB, user.Id);
-  await c.env.DB.batch([
-    c.env.DB.prepare("DELETE FROM Users WHERE Id = ?").bind(user.Id),
-    c.env.DB.prepare("DELETE FROM UserItemData WHERE UserId = ?").bind(toValidUuid(user.Id)),
-  ]);
-  return c.body(null, 204);
 };
 app.delete("/Users/:userId", handleDeleteUser);
 app.delete("/users/:userId", handleDeleteUser);
