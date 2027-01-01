@@ -265,35 +265,45 @@ window.addEventListener('load', function () {
   var MOBILE_APK = 'https://github.com/wellington2050junior-dot/DriveFlin/releases/latest/download/WTV_PLUS_CELULAR.apk';
   function addWtvDownloads() {
     var login = document.querySelector('#loginPage');
-    var password = login && login.querySelector('input[type="password"]');
-    if (!login || !password || document.getElementById('wtv-download-center')) return;
-    var host = password.closest('form') || password.closest('.manualLoginForm') || password.closest('.visualLoginForm') || password.parentElement;
-    if (!host) return;
+    if (!login) return;
+    var existing = document.getElementById('wtv-download-center');
+    if (existing && existing.isConnected) return;
     var panel = document.createElement('section');
     panel.id = 'wtv-download-center';
     panel.setAttribute('aria-label', 'Downloads dos aplicativos WTV+');
-    panel.style.cssText = 'box-sizing:border-box;width:min(92vw,440px);margin:18px auto 24px;padding:18px;border:1px solid rgba(224,174,55,.55);border-radius:18px;background:linear-gradient(145deg,rgba(25,22,17,.97),rgba(5,5,6,.98));box-shadow:0 12px 36px rgba(0,0,0,.4);color:#fff;text-align:center;';
+    panel.style.cssText = 'box-sizing:border-box;width:min(92vw,480px);margin:20px auto 24px;padding:18px;border:1px solid rgba(224,174,55,.55);border-radius:18px;background:linear-gradient(145deg,rgba(25,22,17,.97),rgba(5,5,6,.98));box-shadow:0 12px 36px rgba(0,0,0,.4);color:#fff;text-align:center;position:relative;z-index:5;';
     panel.innerHTML =
       '<img src="/assets/brand/wtv-logo.svg" alt="WTV+" style="width:58px;height:58px;object-fit:contain;margin-bottom:8px">' +
       '<div style="font-weight:800;font-size:18px;color:#f3c65b;margin-bottom:5px">BAIXAR APLICATIVO WTV+</div>' +
-      '<div style="font-size:13px;opacity:.8;margin-bottom:14px">Escolha onde deseja instalar</div>' +
+      '<div style="font-size:13px;opacity:.85;margin-bottom:14px">Escolha o dispositivo para instalar</div>' +
       '<div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center">' +
-      '<a data-wtv-download="tv" href="' + TV_APK + '" style="box-sizing:border-box;display:block;flex:1 1 155px;padding:14px 10px;border-radius:11px;background:linear-gradient(135deg,#f8d878,#b77916);color:#17120a;font-weight:800;text-decoration:none">📺 BAIXAR PARA TV</a>' +
-      '<a data-wtv-download="mobile" href="' + MOBILE_APK + '" style="box-sizing:border-box;display:block;flex:1 1 155px;padding:14px 10px;border-radius:11px;background:linear-gradient(135deg,#f8d878,#b77916);color:#17120a;font-weight:800;text-decoration:none">📱 BAIXAR PARA CELULAR</a>' +
-      '</div><div id="wtv-download-status" role="status" aria-live="polite" style="display:none;margin-top:14px;font-size:13px;color:#f8d878"></div>' +
-      '<div style="font-size:11px;opacity:.65;margin-top:11px">Download direto e oficial pelo GitHub.</div>';
+      '<a data-wtv-download="tv" href="' + TV_APK + '" download="WTV_PLUS_TV.apk" rel="noopener" style="box-sizing:border-box;display:block;flex:1 1 155px;padding:14px 10px;border-radius:11px;background:linear-gradient(135deg,#f8d878,#b77916);color:#17120a;font-weight:800;text-decoration:none">📺 BAIXAR PARA TV</a>' +
+      '<a data-wtv-download="mobile" href="' + MOBILE_APK + '" download="WTV_PLUS_CELULAR.apk" rel="noopener" style="box-sizing:border-box;display:block;flex:1 1 155px;padding:14px 10px;border-radius:11px;background:linear-gradient(135deg,#f8d878,#b77916);color:#17120a;font-weight:800;text-decoration:none">📱 BAIXAR PARA CELULAR</a>' +
+      '</div><div data-wtv-status role="status" aria-live="polite" style="display:none;margin-top:14px;font-size:13px;color:#f8d878"></div>' +
+      '<div style="font-size:11px;opacity:.65;margin-top:11px">O download é gerenciado pelo navegador ou pelo Android.</div>';
     panel.addEventListener('click', function(ev) {
       var link = ev.target.closest('a[data-wtv-download]');
       if (!link) return;
-      var status = panel.querySelector('#wtv-download-status');
+      var status = panel.querySelector('[data-wtv-status]');
       var label = link.getAttribute('data-wtv-download') === 'tv' ? 'WTV+ para TV' : 'WTV+ para celular';
       status.style.display = 'block';
-      status.textContent = 'Iniciando download de ' + label + '… Se o aparelho pedir, confirme para salvar o APK.';
-      link.style.opacity = '.65';
-      setTimeout(function(){ link.style.opacity = '1'; }, 1800);
+      status.innerHTML = '<span style="display:inline-block;width:11px;height:11px;border:2px solid rgba(248,216,120,.3);border-top-color:#f8d878;border-radius:50%;vertical-align:-2px;margin-right:8px;animation:wtvSpin .8s linear infinite"></span>Solicitando download: ' + label + '…';
+      if (!document.getElementById('wtv-download-spin-style')) {
+        var style = document.createElement('style');
+        style.id = 'wtv-download-spin-style';
+        style.textContent = '@keyframes wtvSpin{to{transform:rotate(360deg)}}';
+        document.head.appendChild(style);
+      }
+      link.setAttribute('aria-busy','true');
+      window.setTimeout(function() {
+        if (!status.isConnected) return;
+        status.textContent = 'Se o download não começar, toque novamente e confira os downloads do navegador ou as notificações do aparelho.';
+        link.removeAttribute('aria-busy');
+      }, 7000);
     });
-    var anchor = host.closest('#loginPage') ? host : host.parentElement;
-    if (anchor && anchor.parentElement) anchor.parentElement.insertBefore(panel, anchor.nextSibling);
+    // Insere fora do formulário para não submeter o login ao tocar nos downloads.
+    var form = login.querySelector('form, .manualLoginForm, .visualLoginForm');
+    if (form && form.parentElement) form.parentElement.insertBefore(panel, form.nextSibling);
     else login.appendChild(panel);
   }
   function watch() {
@@ -303,8 +313,10 @@ window.addEventListener('load', function () {
       window.__wtvDownloadObserver.observe(document.body, {childList:true,subtree:true});
     }
   }
-  watch(); window.addEventListener('load', watch);
-  setInterval(addWtvDownloads, 1200);
+  watch();
+  document.addEventListener('DOMContentLoaded', watch);
+  window.addEventListener('load', watch);
+  window.setInterval(addWtvDownloads, 1500);
 })();
 </script>
 `;
