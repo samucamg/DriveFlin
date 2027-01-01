@@ -794,6 +794,18 @@ const getSystemInfo = (c: any) => {
   });
 };
 
+// Health-check compatível com Jellyfin. Clientes consultam /System/Ping
+// para confirmar que o servidor continua acessível; sem esta rota o Worker
+// respondia 404 e o app podia marcar o servidor como desconectado após o login.
+const handleSystemPing = (c: any) => c.text("Jellyfin Server", 200, {
+  "Content-Type": "text/plain; charset=utf-8",
+  "Cache-Control": "no-store, no-cache, must-revalidate",
+});
+app.get("/System/Ping", handleSystemPing);
+app.get("/system/ping", handleSystemPing);
+app.head("/System/Ping", (c) => c.body(null, 200, { "Cache-Control": "no-store" }));
+app.head("/system/ping", (c) => c.body(null, 200, { "Cache-Control": "no-store" }));
+
 // 1. System Info (Server Discovery)
 app.get("/System/Info/Public", getSystemInfo);
 app.get("/system/info/public", getSystemInfo);
