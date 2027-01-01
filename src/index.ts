@@ -803,8 +803,6 @@ const handleSystemPing = (c: any) => c.text("Jellyfin Server", 200, {
 });
 app.get("/System/Ping", handleSystemPing);
 app.get("/system/ping", handleSystemPing);
-app.head("/System/Ping", (c) => c.body(null, 200, { "Cache-Control": "no-store" }));
-app.head("/system/ping", (c) => c.body(null, 200, { "Cache-Control": "no-store" }));
 
 // 1. System Info (Server Discovery)
 app.get("/System/Info/Public", getSystemInfo);
