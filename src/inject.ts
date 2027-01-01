@@ -266,56 +266,70 @@ window.addEventListener('load', function () {
   function addWtvDownloads() {
     var password = document.querySelector('input[type="password"]');
     if (!password || document.getElementById('wtv-download-center')) return;
-    var host = password.closest('form') || password.closest('.manualLoginForm') ||
-      password.closest('.visualLoginForm') || password.parentElement;
+    var host = password.closest('form') || password.closest('.manualLoginForm') || password.closest('.visualLoginForm') || password.parentElement;
     if (!host) return;
     var panel = document.createElement('section');
     panel.id = 'wtv-download-center';
     panel.setAttribute('aria-label', 'Downloads dos aplicativos WTV+');
     panel.style.cssText = 'max-width:520px;margin:22px auto 12px;padding:18px;border:1px solid rgba(224,174,55,.55);border-radius:18px;background:linear-gradient(145deg,rgba(25,22,17,.96),rgba(5,5,6,.96));box-shadow:0 12px 36px rgba(0,0,0,.4);color:#fff;text-align:center;';
     panel.innerHTML =
+      '<img src="/assets/brand/wtv-logo.svg" alt="WTV+" style="width:68px;height:68px;object-fit:contain;border-radius:15px;margin-bottom:8px">' +
       '<div style="font-weight:800;font-size:19px;letter-spacing:.04em;color:#f3c65b;margin-bottom:5px">WTV+ • APLICATIVOS</div>' +
-      '<div style="font-size:13px;opacity:.8;margin-bottom:14px">Escolha seu aparelho para baixar e instalar</div>' +
+      '<div style="font-size:13px;opacity:.8;margin-bottom:14px">Escolha seu aparelho para baixar</div>' +
       '<div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center">' +
       '<button type="button" data-wtv-download="tv" style="flex:1 1 180px;padding:13px 14px;border:0;border-radius:11px;background:linear-gradient(135deg,#f8d878,#b77916);color:#17120a;font-weight:800;cursor:pointer">📺 Baixar WTV+ para TV</button>' +
       '<button type="button" data-wtv-download="mobile" style="flex:1 1 180px;padding:13px 14px;border:0;border-radius:11px;background:linear-gradient(135deg,#f8d878,#b77916);color:#17120a;font-weight:800;cursor:pointer">📱 Baixar WTV+ para celular</button>' +
-      '</div>' +
-      '<div id="wtv-download-status" role="status" aria-live="polite" style="display:none;margin-top:14px;font-size:12px;color:#f8d878"></div>' +
-      '<div style="font-size:11px;opacity:.65;margin-top:11px">Downloads diretos e seguros pelo GitHub.</div>';
-    panel.addEventListener('click', function (ev) {
+      '</div><div id="wtv-download-status" role="status" aria-live="polite" style="display:none;margin-top:14px;font-size:13px;color:#f8d878"></div>' +
+      '<div id="wtv-download-track" style="display:none;height:7px;margin-top:9px;border-radius:8px;background:#39332a;overflow:hidden"><div id="wtv-download-fill" style="height:100%;width:0;background:linear-gradient(90deg,#b77916,#ffe18a);transition:width .15s"></div></div>' +
+      '<div style="font-size:11px;opacity:.65;margin-top:11px">Instaladores WTV+ hospedados no GitHub.</div>';
+    panel.addEventListener('click', async function (ev) {
       var button = ev.target.closest('button[data-wtv-download]');
       if (!button) return;
       var kind = button.getAttribute('data-wtv-download');
       var url = kind === 'tv' ? TV_APK : MOBILE_APK;
+      var filename = kind === 'tv' ? 'WTV_PLUS_TV.apk' : 'WTV_PLUS_CELULAR.apk';
       var label = kind === 'tv' ? 'WTV+ para TV' : 'WTV+ para celular';
       var status = panel.querySelector('#wtv-download-status');
+      var track = panel.querySelector('#wtv-download-track');
+      var fill = panel.querySelector('#wtv-download-fill');
       var buttons = panel.querySelectorAll('button[data-wtv-download]');
-      for (var i = 0; i < buttons.length; i++) {
-        buttons[i].disabled = true;
-        buttons[i].style.opacity = '.65';
-        buttons[i].style.cursor = 'wait';
-      }
-      status.style.display = 'block';
-      status.innerHTML = '<span style="display:inline-block;width:11px;height:11px;border:2px solid rgba(248,216,120,.35);border-top-color:#f8d878;border-radius:50%;vertical-align:-2px;margin-right:7px;animation:wtvDownloadSpin .8s linear infinite"></span>Preparando o download de ' + label + '…';
-      var style = document.getElementById('wtv-download-spinner-style');
-      if (!style) {
-        style = document.createElement('style');
-        style.id = 'wtv-download-spinner-style';
-        style.textContent = '@keyframes wtvDownloadSpin{to{transform:rotate(360deg)}}';
-        document.head.appendChild(style);
-      }
-      var link = document.createElement('a');
-      link.href = url;
-      link.download = kind === 'tv' ? 'WTV_PLUS_TV.apk' : 'WTV_PLUS_CELULAR.apk';
-      link.rel = 'noopener';
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      status.textContent = 'Download solicitado. Acompanhe o progresso na área de downloads do seu aparelho.';
-      for (var j = 0; j < buttons.length; j++) {
-        buttons[j].disabled = false;
-        buttons[j].style.opacity = '1';
-        buttons[j].style.cursor = 'pointer';
+      for (var i = 0; i < buttons.length; i++) { buttons[i].disabled = true; buttons[i].style.opacity = '.55'; }
+      status.style.display = 'block'; track.style.display = 'block'; fill.style.width = '2%';
+      status.textContent = 'Conectando ao GitHub e iniciando ' + label + '…';
+      try {
+        var response = await fetch(url, {method:'GET', mode:'cors', cache:'no-store'});
+        if (!response.ok) throw new Error('HTTP ' + response.status);
+        var total = Number(response.headers.get('content-length')) || 0;
+        var blob;
+        if (response.body && response.body.getReader) {
+          var reader = response.body.getReader(), chunks = [], received = 0, result;
+          while (!(result = await reader.read()).done) {
+            chunks.push(result.value); received += result.value.length;
+            if (total > 0) {
+              var pct = Math.min(99, Math.round(received / total * 100));
+              fill.style.width = pct + '%';
+              status.textContent = 'Baixando ' + label + '… ' + pct + '%';
+            } else status.textContent = 'Baixando ' + label + '… ' + Math.round(received / 1048576 * 10) / 10 + ' MB';
+          }
+          blob = new Blob(chunks, {type:'application/vnd.android.package-archive'});
+        } else {
+          blob = await response.blob();
+          fill.style.width = '99%';
+        }
+        if (!blob.size) throw new Error('Arquivo vazio');
+        var objectUrl = URL.createObjectURL(blob);
+        var link = document.createElement('a'); link.href = objectUrl; link.download = filename;
+        document.body.appendChild(link); link.click(); link.remove();
+        fill.style.width = '100%';
+        status.textContent = 'Download finalizado! ' + filename + ' está pronto. Abra o arquivo baixado para instalar.';
+        setTimeout(function(){ URL.revokeObjectURL(objectUrl); }, 60000);
+      } catch (err) {
+        track.style.display = 'none';
+        status.textContent = 'O navegador bloqueou o progresso interno. Abrindo o download oficial do GitHub; confira a conclusão na área de downloads do aparelho.';
+        var fallback = document.createElement('a'); fallback.href = url; fallback.rel = 'noopener'; fallback.download = filename;
+        document.body.appendChild(fallback); fallback.click(); fallback.remove();
+      } finally {
+        for (var j = 0; j < buttons.length; j++) { buttons[j].disabled = false; buttons[j].style.opacity = '1'; }
       }
     });
     host.parentElement.insertBefore(panel, host.nextSibling);
@@ -327,10 +341,8 @@ window.addEventListener('load', function () {
       window.__wtvDownloadObserver.observe(document.body, {childList:true,subtree:true});
     }
   }
-  watch();
-  window.addEventListener('load', watch);
-  setInterval(addWtvDownloads, 1500);
-})();;
+  watch(); window.addEventListener('load', watch); setInterval(addWtvDownloads, 1500);
+})();;;
 </script>
 `;
 }
