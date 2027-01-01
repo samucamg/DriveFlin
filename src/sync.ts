@@ -11,7 +11,9 @@ const SERIES_WALK_BATCH = 4;
 async function durableWalk(env: any, jobKey: string, rootId: string, visit: (folderId: string, enqueue: (id: string) => Promise<void>) => Promise<void>): Promise<boolean> {
   const db = env.DB;
   await db.prepare("INSERT INTO SyncJobs (JobKey, Status, UpdatedAt) VALUES (?, 'running', unixepoch()) ON CONFLICT(JobKey) DO UPDATE SET Status=CASE WHEN SyncJobs.Status='completed' AND SyncJobs.UpdatedAt < unixepoch()-21600 THEN 'running' ELSE SyncJobs.Status END, UpdatedAt=CASE WHEN SyncJobs.Status='completed' AND SyncJobs.UpdatedAt < unixepoch()-21600 THEN unixepoch() ELSE SyncJobs.UpdatedAt END").bind(jobKey).run();
-  const job = await db.prepare("SELECT Status FROM SyncJobs WHERE JobKey=?").bind(jobKey).first();
+  const job = await db.prepare("SELECT Status, UpdatedAt FROM SyncJobs WHERE JobKey=?").bind(jobKey).first();
+  // Evita revarrer bibliotecas concluídas a cada Cron horário. Após 6h, a fila é reaberta.
+  if (job?.Status === "completed" && Number(job.UpdatedAt || 0) >= Math.floor(Date.now() / 1000) - 21600) return true;
   if (!job || job.Status === "running") {
     const count = await db.prepare("SELECT COUNT(*) AS n FROM SyncQueue WHERE JobKey=? AND Status IN ('pending','processing')").bind(jobKey).first();
     if (!count?.n) { await db.prepare("DELETE FROM SyncQueue WHERE JobKey=?").bind(jobKey).run(); await db.prepare("INSERT OR IGNORE INTO SyncQueue (JobKey, FolderId, Status, UpdatedAt) VALUES (?, ?, 'pending', unixepoch())").bind(jobKey, rootId).run(); }
@@ -34,7 +36,6 @@ async function durableWalk(env: any, jobKey: string, rootId: string, visit: (fol
     try {
       await visit(folderId, enqueue);
       await db.prepare("UPDATE SyncQueue SET Status='done', UpdatedAt=unixepoch() WHERE JobKey=? AND FolderId=?").bind(jobKey, folderId).run();
-      await db.prepare("UPDATE SyncJobs SET UpdatedAt=unixepoch() WHERE JobKey=?").bind(jobKey).run();
     } catch (error) {
       await db.prepare("UPDATE SyncQueue SET Status='pending', UpdatedAt=unixepoch() WHERE JobKey=? AND FolderId=?").bind(jobKey, folderId).run();
       throw error;
@@ -62,7 +63,9 @@ async function syncSeriesFolder(env: any, gdrive: any, rc: any, libraryId: strin
     "UpdatedAt=CASE WHEN SyncJobs.Status='completed' AND SyncJobs.UpdatedAt < unixepoch()-21600 THEN unixepoch() ELSE SyncJobs.UpdatedAt END"
   ).bind(jobKey).run();
 
-  const job = await env.DB.prepare("SELECT Status FROM SyncJobs WHERE JobKey=?").bind(jobKey).first();
+  const job = await env.DB.prepare("SELECT Status, UpdatedAt FROM SyncJobs WHERE JobKey=?").bind(jobKey).first();
+  // Temporadas/episódios concluídos aguardam a próxima janela de varredura incremental.
+  if (job?.Status === "completed" && Number(job.UpdatedAt || 0) >= Math.floor(Date.now() / 1000) - 21600) return;
   if (!job || job.Status === "running") {
     const count = await env.DB.prepare(
       "SELECT COUNT(*) AS n FROM SyncQueue WHERE JobKey=? AND Status IN ('pending','processing')"
@@ -163,7 +166,6 @@ async function syncSeriesFolder(env: any, gdrive: any, rc: any, libraryId: strin
       await env.DB.prepare(
         "UPDATE SyncQueue SET Status='done', UpdatedAt=unixepoch() WHERE JobKey=? AND FolderId=?"
       ).bind(jobKey, token).run();
-      await env.DB.prepare("UPDATE SyncJobs SET UpdatedAt=unixepoch() WHERE JobKey=?").bind(jobKey).run();
     } catch (error) {
       await env.DB.prepare(
         "UPDATE SyncQueue SET Status='pending', UpdatedAt=unixepoch() WHERE JobKey=? AND FolderId=?"
@@ -288,7 +290,6 @@ export async function runSync(env: any) {
       const isTv = ["tvshows","tvshow","series","shows"].includes(collectionType) || /serie|série|tv|show/.test(normalizedName);
       const isMovie = ["movies","movie","homevideos","homevideo","moviesandtv"].includes(collectionType) || /filme|movie|cinema|video/.test(normalizedName);
       const isMusic = ["music","audio","musicvideos"].includes(collectionType) || /musica|música|audio|áudio/.test(normalizedName);
-      for await (const _item of gdrive.iterateFolder(rootId)) break;
       const seen: string[] = [];
       let complete: boolean;
       if (isTv) complete = await syncTvLibrary(env, gdrive, rc, libraryId, rootId, seen);
