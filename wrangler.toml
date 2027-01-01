@@ -17,7 +17,7 @@ RCLONE_SALT          = ""
 
 [[kv_namespaces]]
 binding = "DRIVEFLIN_CONFIG"
-id = "4b533360096448479494ecec7daae795"
+id = "48a355f916bc40db9bd199541f4689e4"
 
 [[d1_databases]]
 binding = "DB"
