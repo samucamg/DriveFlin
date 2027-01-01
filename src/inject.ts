@@ -284,19 +284,15 @@ window.addEventListener('load', function () {
     panel.addEventListener('click', function(ev) {
       var link = ev.target.closest('a[data-wtv-download]');
       if (!link) return;
+      // Navegação direta no mesmo contexto: sem fetch, popup, formulário ou segundo clique.
+      // O navegador/gerenciador do sistema trata o arquivo APK e a transferência.
+      ev.preventDefault();
       var status = panel.querySelector('[data-wtv-status]');
       var label = link.getAttribute('data-wtv-download') === 'tv' ? 'WTV+ para TV' : 'WTV+ para celular';
       status.style.display = 'block';
-      status.innerHTML = '<span style="display:inline-block;width:11px;height:11px;border:2px solid rgba(248,216,120,.3);border-top-color:#f8d878;border-radius:50%;vertical-align:-2px;margin-right:8px;animation:wtvSpin .8s linear infinite"></span>Solicitando download: ' + label + '…';
-      if (!document.getElementById('wtv-download-spin-style')) {
-        var style = document.createElement('style');
-        style.id = 'wtv-download-spin-style';
-        style.textContent = '@keyframes wtvSpin{to{transform:rotate(360deg)}}';
-        document.head.appendChild(style);
-      }
-      link.setAttribute('aria-busy','true');
-      status.textContent = 'Download solicitado. Acompanhe a transferência na área de downloads ou nas notificações do aparelho.';
-      link.removeAttribute('aria-busy');
+      status.textContent = 'Abrindo o download ' + label + '…';
+      link.setAttribute('aria-busy', 'true');
+      window.location.assign(link.href);
     });
     // Insere fora do formulário para não submeter o login ao tocar nos downloads.
     var form = login.querySelector('form, .manualLoginForm, .visualLoginForm');
