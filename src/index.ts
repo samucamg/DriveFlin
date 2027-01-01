@@ -180,6 +180,7 @@ function stripLegacyThemeImports(css: string): string {
 }
 import { oauthHtml } from "./oauth_page";
 import { registerPluginRoutes } from "./plugins";
+import { registerIptvRoutes } from "./iptv";
 
 let schemaReady = false;
 async function ensureSchema(db: D1Database, env?: any) {
@@ -5011,8 +5012,8 @@ const handleNextUp = async (c: any) => {
 app.get("/Shows/NextUp", handleNextUp);
 app.get("/shows/nextup", handleNextUp);
 
-// LiveTv mocks to avoid 404s
-app.get("/LiveTv/*", (c) => c.json({ Items: [], TotalRecordCount: 0, StartIndex: 0 }));
+// Rotas reais de IPTV por listas M3U/M3U8 cadastradas pelo administrador.
+registerIptvRoutes(app);
 
 const handlePlaybackInfo = async (c: any) => {
   let body: any = {};
