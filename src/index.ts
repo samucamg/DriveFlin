@@ -34,6 +34,7 @@ type Bindings = {
   GDRIVE_REFRESH_TOKEN: string;
   GDRIVE_TEAM_DRIVE_ID: string;
   TMDB_API_KEY: string;
+  TMDB_READ_TOKEN?: string;
   GDRIVE_MEDIA_FOLDER_ID?: string;
   ADMIN_PASSWORD?: string;
   SERVER_ID?: string;
@@ -2598,10 +2599,10 @@ app.get("/Items/:itemId/ThemeMedia", async (c) => {
     const mediaType = item.Type === "Series" ? "tv" : "movie";
     let tmdbId = item.TmdbId ? String(item.TmdbId) : "";
     if (!tmdbId && (item.Type === "Movie" || item.Type === "Series")) {
-      const found = await searchTmdb(c.env.TMDB_API_KEY, item.Name || "", item.Type);
+      const found = await searchTmdb((c.env.TMDB_READ_TOKEN || c.env.TMDB_API_KEY), item.Name || "", item.Type);
       if (found) tmdbId = String(found.id);
     }
-    if (!tmdbId || !c.env.TMDB_API_KEY) return c.json(empty);
+    if (!tmdbId || !(c.env.TMDB_READ_TOKEN || c.env.TMDB_API_KEY)) return c.json(empty);
 
     const getVideos = async (language: string) => {
       const url = "https://api.themoviedb.org/3/" + mediaType + "/" +
@@ -2609,7 +2610,7 @@ app.get("/Items/:itemId/ThemeMedia", async (c) => {
       const response = await fetch(url, {
         headers: {
           Accept: "application/json",
-          Authorization: "Bearer " + c.env.TMDB_API_KEY,
+          Authorization: "Bearer " + (c.env.TMDB_READ_TOKEN || c.env.TMDB_API_KEY),
         },
       });
       if (!response.ok) return [];
@@ -3083,7 +3084,7 @@ const handleResume = async (c: any) => {
           sBackdrop = series.BackdropImageFileId;
           if (series.TmdbId) {
             const seasonNum = row.ParentIndexNumber || (season ? season.IndexNumber : 1) || 1;
-            const epMap = await getTvSeasonEpisodes(c.env.TMDB_API_KEY, parseInt(series.TmdbId), seasonNum);
+            const epMap = await getTvSeasonEpisodes((c.env.TMDB_READ_TOKEN || c.env.TMDB_API_KEY), parseInt(series.TmdbId), seasonNum);
             const tmdbEp = epMap.get(row.IndexNumber || 1);
             if (tmdbEp) {
               if (tmdbEp.name) epName = `${row.IndexNumber || 1}. ${tmdbEp.name}`;
@@ -3520,13 +3521,13 @@ const getItemById = async (c: any, itemId: string) => {
   if (isSeries || row.Type === "Movie") {
     let tmdbId = row.TmdbId;
     if (!tmdbId) {
-      const searchRes = await searchTmdb(c.env.TMDB_API_KEY, row.Name, row.Type);
+      const searchRes = await searchTmdb((c.env.TMDB_READ_TOKEN || c.env.TMDB_API_KEY), row.Name, row.Type);
       if (searchRes) {
         tmdbId = searchRes.id;
       }
     }
     if (tmdbId) {
-      tmdbDet = await getTmdbDetails(c.env.TMDB_API_KEY, tmdbId, row.Type);
+      tmdbDet = await getTmdbDetails((c.env.TMDB_READ_TOKEN || c.env.TMDB_API_KEY), tmdbId, row.Type);
       if (tmdbDet && (!row.Overview || !row.TmdbId || !row.PrimaryImageFileId)) {
         c.executionCtx?.waitUntil(
           c.env.DB.prepare(`
@@ -3808,7 +3809,7 @@ const imageHandler = async (c: any) => {
           headers: {
             "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
             "Accept": "application/json",
-            "Authorization": "Bearer " + (c.env.TMDB_API_KEY || ""),
+            "Authorization": "Bearer " + ((c.env.TMDB_READ_TOKEN || c.env.TMDB_API_KEY) || ""),
           }
         });
         if (pRes.ok) {
@@ -3850,7 +3851,7 @@ const imageHandler = async (c: any) => {
     if (series) {
       let seriesTmdbId = series.TmdbId;
       if (!seriesTmdbId) {
-        const sSearch = await searchTmdb(c.env.TMDB_API_KEY, series.Name, "Series");
+        const sSearch = await searchTmdb((c.env.TMDB_READ_TOKEN || c.env.TMDB_API_KEY), series.Name, "Series");
         if (sSearch) {
           seriesTmdbId = sSearch.id;
           c.executionCtx?.waitUntil(
@@ -3863,7 +3864,7 @@ const imageHandler = async (c: any) => {
       if (seriesTmdbId) {
         const seasonNum = item.ParentIndexNumber || (season ? season.IndexNumber : 1) || 1;
         const epNum = item.IndexNumber || 1;
-        const epMap = await getTvSeasonEpisodes(c.env.TMDB_API_KEY, parseInt(seriesTmdbId), seasonNum);
+        const epMap = await getTvSeasonEpisodes((c.env.TMDB_READ_TOKEN || c.env.TMDB_API_KEY), parseInt(seriesTmdbId), seasonNum);
         const tmdbEp = epMap.get(epNum);
         if (tmdbEp && tmdbEp.stillPath) {
           c.executionCtx?.waitUntil(
@@ -3895,7 +3896,7 @@ const imageHandler = async (c: any) => {
 
   // 2.3 Movies or Series without an image: search TMDB
   const tmdbData = await searchTmdb(
-    c.env.TMDB_API_KEY,
+    (c.env.TMDB_READ_TOKEN || c.env.TMDB_API_KEY),
     item.Name as string,
     item.Type as any,
   );
@@ -4033,14 +4034,14 @@ app.get("/Items/:itemId/RemoteImages", async (c) => {
   if (item.TmdbId) {
     tmdbId = parseInt(item.TmdbId);
   } else {
-    const s = await searchTmdb(c.env.TMDB_API_KEY, item.Name, item.Type);
+    const s = await searchTmdb((c.env.TMDB_READ_TOKEN || c.env.TMDB_API_KEY), item.Name, item.Type);
     if (s) {
       tmdbId = s.id;
     }
   }
 
   if (tmdbId) {
-    const images = await getTmdbImages(c.env.TMDB_API_KEY, tmdbId, type);
+    const images = await getTmdbImages((c.env.TMDB_READ_TOKEN || c.env.TMDB_API_KEY), tmdbId, type);
     const mapped = images
       .filter((img) => !imageType || img.type.toLowerCase() === imageType.toLowerCase())
       .map((img) => ({
@@ -4551,7 +4552,7 @@ const handleShowsEpisodes = async (c: any) => {
       const sRow = seasonMap.get(realSeasonId) || await resolveItem(c.env.DB, realSeasonId);
       if (sRow) seasonNum = sRow.IndexNumber || 1;
     }
-    tmdbSeasonEpMap = await getTvSeasonEpisodes(c.env.TMDB_API_KEY, parseInt(series.TmdbId), seasonNum);
+    tmdbSeasonEpMap = await getTvSeasonEpisodes((c.env.TMDB_READ_TOKEN || c.env.TMDB_API_KEY), parseInt(series.TmdbId), seasonNum);
   }
 
   const totalRecordCount = results.length;
@@ -4858,7 +4859,7 @@ const handleRemoteSearch = async (c: any, defaultType: "Movie" | "Series" | "Per
   const tmdbId = searchInfo.ProviderIds?.Tmdb || searchInfo.ProviderIds?.tmdb || searchInfo.providerIds?.tmdb || searchInfo.providerIds?.Tmdb;
   const imdbId = searchInfo.ProviderIds?.Imdb || searchInfo.ProviderIds?.imdb || searchInfo.providerIds?.imdb || searchInfo.providerIds?.Imdb;
 
-  const apiKey = c.env.TMDB_API_KEY || "";
+  const apiKey = (c.env.TMDB_READ_TOKEN || c.env.TMDB_API_KEY) || "";
   console.log(`[RemoteSearch] type=${defaultType} query="${query}" year=${year} tmdbId=${tmdbId} imdbId=${imdbId}`);
   const results = await searchTmdbRemote(
     apiKey,
@@ -4912,7 +4913,7 @@ const handleRemoteSearchApply = async (c: any) => {
   let fullDetails = null;
   if (tmdbId) {
     fullDetails = await getTmdbDetails(
-      c.env.TMDB_API_KEY,
+      (c.env.TMDB_READ_TOKEN || c.env.TMDB_API_KEY),
       parseInt(tmdbId),
       item.Type === "Series" ? "Series" : "Movie"
     );
@@ -4987,7 +4988,7 @@ const handleNextUp = async (c: any) => {
     if (series) {
       seriesId = series.Id;
       if (series.TmdbId) {
-        tmdbSeasonEpMap = await getTvSeasonEpisodes(c.env.TMDB_API_KEY, parseInt(series.TmdbId), 1);
+        tmdbSeasonEpMap = await getTvSeasonEpisodes((c.env.TMDB_READ_TOKEN || c.env.TMDB_API_KEY), parseInt(series.TmdbId), 1);
       }
     }
   }
@@ -5042,7 +5043,7 @@ const handleNextUp = async (c: any) => {
 
     let tmdbEp = tmdbSeasonEpMap?.get(row.IndexNumber);
     if (!tmdbEp && sRow?.TmdbId) {
-      const epMap = await getTvSeasonEpisodes(c.env.TMDB_API_KEY, parseInt(sRow.TmdbId), row.ParentIndexNumber || 1);
+      const epMap = await getTvSeasonEpisodes((c.env.TMDB_READ_TOKEN || c.env.TMDB_API_KEY), parseInt(sRow.TmdbId), row.ParentIndexNumber || 1);
       tmdbEp = epMap.get(row.IndexNumber);
     }
 
