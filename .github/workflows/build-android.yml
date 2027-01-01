@@ -21,6 +21,16 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Generate WTV+ launcher icons from brand logo
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y librsvg2-bin
+          for spec in "mipmap-mdpi 48" "mipmap-hdpi 72" "mipmap-xhdpi 96" "mipmap-xxhdpi 144" "mipmap-xxxhdpi 192"; do
+            set -- $spec
+            mkdir -p android-app/app/src/main/res/$1
+            rsvg-convert -w $2 -h $2 public/assets/brand/wtv-logo.svg -o android-app/app/src/main/res/$1/ic_launcher.png
+            cp android-app/app/src/main/res/$1/ic_launcher.png android-app/app/src/main/res/$1/ic_launcher_round.png
+          done
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
