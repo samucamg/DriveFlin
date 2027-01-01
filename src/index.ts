@@ -924,11 +924,14 @@ const defaultSystemConfig = {
 app.get("/System/Configuration", async (c) => {
   try {
     const row: any = await c.env.DB.prepare("SELECT Value FROM Config WHERE Key = 'SystemConfig'").first();
-    if (row && row.Value) {
-      return c.json({ ...defaultSystemConfig, ...JSON.parse(row.Value) });
-    }
-  } catch (e) {}
-  return c.json(defaultSystemConfig);
+    if (!row?.Value) return c.json(defaultSystemConfig);
+    const saved = JSON.parse(String(row.Value));
+    if (!saved || typeof saved !== "object" || Array.isArray(saved)) return c.json({ error: "Configuração do sistema inválida no banco." }, 500);
+    return c.json({ ...defaultSystemConfig, ...saved });
+  } catch (error) {
+    console.error("[config] Falha ao carregar SystemConfig:", error);
+    return c.json({ error: "Não foi possível carregar as configurações. Os dados existentes foram preservados." }, 503);
+  }
 });
 
 app.post("/System/Configuration", async (c) => {
@@ -947,13 +950,15 @@ app.post("/System/Configuration", async (c) => {
 
 app.get("/System/Configuration/:key", async (c) => {
   const key = c.req.param("key");
+  if (!/^[A-Za-z0-9_.-]{1,100}$/.test(key)) return c.json({ error: "Chave de configuração inválida." }, 400);
   try {
     const row: any = await c.env.DB.prepare("SELECT Value FROM Config WHERE Key = ?").bind(`SystemConfig_${key}`).first();
-    if (row && row.Value) {
-      return c.json(JSON.parse(row.Value));
-    }
-  } catch (e) {}
-  return c.json({});
+    if (!row?.Value) return c.json({});
+    return c.json(JSON.parse(String(row.Value)));
+  } catch (error) {
+    console.error("[config] Falha ao carregar configuração individual:", key, error);
+    return c.json({ error: "Não foi possível carregar esta configuração." }, 503);
+  }
 });
 
 app.post("/System/Configuration/:key", async (c) => {
@@ -1509,20 +1514,24 @@ app.get("/Users/:userId", handleGetUserById);
 app.get("/users/:userId", handleGetUserById);
 
 const handleUpdatePolicy = async (c: any) => {
-  const user = await findUserByAnyId(c.env.DB, c.req.param("userId"));
-  if (!user) return c.json({ error: "User not found" }, 404);
-  const body: any = await c.req.json().catch(() => ({}));
-  if (!body || typeof body !== "object") return c.json({ error: "Invalid policy" }, 400);
-  const auth = currentAuth(c);
-  // Não deixa o admin remover o próprio acesso de administrador nem se desativar.
-  if (auth && auth.userId === user.Id) {
-    body.IsAdministrator = true;
-    body.IsDisabled = false;
+  try {
+    const user = await findUserByAnyId(c.env.DB, c.req.param("userId"));
+    if (!user) return c.json({ error: "User not found" }, 404);
+    const body: any = await c.req.json().catch(() => ({}));
+    if (!body || typeof body !== "object" || Array.isArray(body)) return c.json({ error: "Invalid policy" }, 400);
+    const auth = currentAuth(c);
+    if (auth && auth.userId === user.Id) {
+      body.IsAdministrator = true;
+      body.IsDisabled = false;
+    }
+    await c.env.DB.prepare("UPDATE Users SET Policy = ? WHERE Id = ?").bind(JSON.stringify(body), user.Id).run();
+    invalidateSessionCache((s) => s.userId === user.Id);
+    if (body.IsDisabled) await deleteUserSessions(c.env.DB, user.Id);
+    return c.body(null, 204);
+  } catch (error) {
+    console.error("[users] Falha ao salvar permissões:", error);
+    return c.json({ error: "Não foi possível salvar as permissões. O banco não confirmou a alteração." }, 503);
   }
-  await c.env.DB.prepare("UPDATE Users SET Policy = ? WHERE Id = ?").bind(JSON.stringify(body), user.Id).run();
-  invalidateSessionCache((s) => s.userId === user.Id);
-  if (body.IsDisabled) await deleteUserSessions(c.env.DB, user.Id);
-  return c.body(null, 204);
 };
 app.post("/Users/:userId/Policy", handleUpdatePolicy);
 app.post("/users/:userId/policy", handleUpdatePolicy);
@@ -1533,8 +1542,7 @@ const handleUpdateUserConfig = async (c: any) => {
     if (!user) return c.json({ error: "User not found" }, 404);
     const body = await c.req.json();
     if (!body || typeof body !== "object" || Array.isArray(body)) return c.json({ error: "Invalid configuration" }, 400);
-    const result = await c.env.DB.prepare("UPDATE Users SET Configuration = ? WHERE Id = ?").bind(JSON.stringify(body), user.Id).run();
-    if (result.success === false) throw new Error("D1 recusou salvar a configuração do usuário");
+    await c.env.DB.prepare("UPDATE Users SET Configuration = ? WHERE Id = ?").bind(JSON.stringify(body), user.Id).run();
     return c.body(null, 204);
   } catch (error) {
     console.error("[users] Falha ao salvar configuração do usuário:", error);
@@ -1967,12 +1975,17 @@ app.post("/Library/VirtualFolders", async (c) => {
 });
 
 app.post("/Library/VirtualFolders/Name", async (c) => {
-  const name = c.req.query("name") || "";
-  const newName = c.req.query("newName") || "";
-  if (name && newName) {
-    await c.env.DB.prepare("UPDATE Libraries SET Name = ? WHERE Name = ?").bind(newName, name).run();
+  try {
+    const name = c.req.query("name") || "";
+    const newName = c.req.query("newName") || "";
+    if (!name || !newName) return c.json({ error: "Informe o nome atual e o novo nome da biblioteca." }, 400);
+    const result = await c.env.DB.prepare("UPDATE Libraries SET Name = ? WHERE Name = ?").bind(newName, name).run();
+    if (!result.meta?.changes) return c.json({ error: "Biblioteca não encontrada." }, 404);
+    return c.body(null, 204);
+  } catch (error) {
+    console.error("[libraries] Falha ao renomear biblioteca:", error);
+    return c.json({ error: "Não foi possível renomear a biblioteca. O banco não confirmou a alteração." }, 503);
   }
-  return c.body(null, 204);
 });
 
 // Remove o prefixo "/" que o DirectoryBrowser adiciona e extrai o ID do Google Drive
@@ -2028,13 +2041,24 @@ app.delete("/Library/VirtualFolders/Paths", async (c) => {
 });
 
 app.delete("/Library/VirtualFolders", async (c) => {
-  const name = c.req.query("name") || "";
-  const lib: any = await c.env.DB.prepare("SELECT Id FROM Libraries WHERE Name = ?").bind(name).first();
-  if (lib) {
-    await c.env.DB.prepare("DELETE FROM Items WHERE LibraryId = ?").bind(lib.Id).run();
-    await c.env.DB.prepare("DELETE FROM Libraries WHERE Id = ?").bind(lib.Id).run();
+  try {
+    const name = c.req.query("name") || "";
+    if (!name) return c.json({ error: "Nome da biblioteca não informado." }, 400);
+    const lib: any = await c.env.DB.prepare("SELECT Id FROM Libraries WHERE Name = ?").bind(name).first();
+    if (!lib) return c.json({ error: "Biblioteca não encontrada." }, 404);
+    const id = String(lib.Id);
+    const result = await c.env.DB.batch([
+      c.env.DB.prepare("DELETE FROM SyncQueue WHERE JobKey LIKE ?").bind(id + ":%"),
+      c.env.DB.prepare("DELETE FROM SyncJobs WHERE JobKey LIKE ?").bind(id + ":%"),
+      c.env.DB.prepare("DELETE FROM Items WHERE LibraryId = ?").bind(id),
+      c.env.DB.prepare("DELETE FROM Libraries WHERE Id = ?").bind(id),
+    ]);
+    if (result.some((item: any) => item?.success === false)) throw new Error("D1 recusou excluir a biblioteca.");
+    return c.body(null, 204);
+  } catch (error) {
+    console.error("[libraries] Falha ao excluir biblioteca:", error);
+    return c.json({ error: "Não foi possível excluir a biblioteca. O banco não confirmou a operação." }, 503);
   }
-  return c.body(null, 204);
 });
 
 app.post("/Library/Refresh", async (c) => {
