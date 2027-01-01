@@ -691,7 +691,6 @@ app.post("/setup/theme", async (c) => {
     const result = await c.env.DB.prepare(
       "INSERT INTO Config (Key, Value) VALUES ('DriveFlinTheme', ?) ON CONFLICT(Key) DO UPDATE SET Value = excluded.Value",
     ).bind(theme).run();
-    if (result.success === false) throw new Error("D1 recusou salvar o tema");
     return c.redirect("/setup");
   } catch (error) {
     console.error("[setup] Falha ao salvar tema:", error);
@@ -709,7 +708,6 @@ app.post("/setup/add", async (c) => {
     const result = await c.env.DB.prepare(
       "INSERT INTO Libraries (Id, Name, FolderId, Uuid) VALUES (?, ?, ?, ?)",
     ).bind(libId, name, folderId, toValidUuid(libId)).run();
-    if (result.success === false) throw new Error("D1 recusou cadastrar a biblioteca");
     return c.redirect("/setup");
   } catch (error) {
     console.error("[setup] Falha ao cadastrar biblioteca:", error);
@@ -849,7 +847,6 @@ app.post("/Branding/Configuration", async (c) => {
     const result = await c.env.DB.prepare(
       "INSERT INTO Config (Key, Value) VALUES ('BrandingConfig', ?) ON CONFLICT(Key) DO UPDATE SET Value = excluded.Value"
     ).bind(JSON.stringify(body)).run();
-    if (result.success === false) throw new Error("D1 recusou a gravação de BrandingConfig");
     return c.body(null, 204);
   } catch (error) {
     console.error("[config] Falha ao salvar BrandingConfig:", error);
@@ -940,7 +937,6 @@ app.post("/System/Configuration", async (c) => {
     const result = await c.env.DB.prepare(
       "INSERT INTO Config (Key, Value) VALUES ('SystemConfig', ?) ON CONFLICT(Key) DO UPDATE SET Value = excluded.Value"
     ).bind(JSON.stringify(body)).run();
-    if (result.success === false) throw new Error("D1 recusou a gravação de SystemConfig");
     return c.body(null, 204);
   } catch (error) {
     console.error("[config] Falha ao salvar SystemConfig:", error);
@@ -968,7 +964,6 @@ app.post("/System/Configuration/:key", async (c) => {
     const result = await c.env.DB.prepare(
       "INSERT INTO Config (Key, Value) VALUES (?, ?) ON CONFLICT(Key) DO UPDATE SET Value = excluded.Value"
     ).bind(`SystemConfig_${key}`, JSON.stringify(body)).run();
-    if (result.success === false) throw new Error("D1 recusou a gravação da configuração " + key);
     return c.body(null, 204);
   } catch (error) {
     console.error("[config] Falha ao salvar configuração individual:", key, error);
