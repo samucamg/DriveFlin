@@ -228,6 +228,36 @@ window.addEventListener('load', function () {
     }
   }, 1000);
 });
+
+(function () {
+  function applyWtvBrand() {
+    document.title = 'WTV+';
+    var logos = document.querySelectorAll('img[src*="logo.svg"], img[src*="logo.png"], .headerLogo, .pageTitleWithLogo img');
+    for (var i = 0; i < logos.length; i++) {
+      var el = logos[i];
+      if (el.tagName === 'IMG') {
+        if (el.getAttribute('data-wtv-brand') === '1') continue;
+        el.setAttribute('data-wtv-brand', '1');
+        el.src = '/assets/brand/wtv-logo.svg';
+        el.alt = 'WTV+';
+      } else {
+        el.style.backgroundImage = 'url("/assets/brand/wtv-logo.svg")';
+        el.style.backgroundRepeat = 'no-repeat';
+        el.style.backgroundPosition = 'center';
+        el.style.backgroundSize = 'contain';
+        el.style.fontSize = '0';
+        el.setAttribute('aria-label', 'WTV+');
+      }
+    }
+    var labels = document.querySelectorAll('.headerLogoText, .pageTitle, .appName');
+    for (var j = 0; j < labels.length; j++) {
+      if (/jellyfin|driveflin/i.test(labels[j].textContent || '')) labels[j].textContent = 'WTV+';
+    }
+  }
+  applyWtvBrand();
+  if (document.body) new MutationObserver(applyWtvBrand).observe(document.body, {childList:true,subtree:true});
+  window.addEventListener('load', applyWtvBrand);
+})();
 </script>
 `;
 }
