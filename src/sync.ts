@@ -20,7 +20,8 @@ async function durableWalk(env: any, jobKey: string, rootId: string, visit: (fol
     if (!row?.FolderId) break;
     const folderId = String(row.FolderId);
     const claimed = await db.prepare("UPDATE SyncQueue SET Status='processing', UpdatedAt=unixepoch() WHERE JobKey=? AND FolderId=? AND Status='pending'").bind(jobKey, folderId).run();
-    if (!claimed?.meta?.changes) continue;
+    // D1 adapters may omit meta.changes; the status update itself is the claim.
+    console.log(`[sync] Processando pasta ${folderId} (${jobKey})`);
     const enqueue = async (childId: string) => {
       if (!childId) return;
       await db.prepare("INSERT OR IGNORE INTO SyncQueue (JobKey, FolderId, Status, UpdatedAt) VALUES (?, ?, 'pending', unixepoch())").bind(jobKey, childId).run();
