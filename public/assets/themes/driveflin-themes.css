@@ -561,3 +561,107 @@ html[data-df-theme="aurora"][data-theme] {
     scroll-behavior: auto;
   }
 }
+
+
+/* ==========================================================================
+   WTV+ — homenagem visual ao streaming cinematográfico moderno.
+   Superfícies translúcidas, fundo escuro, navegação limpa e foco nos cartazes.
+   Não altera a estrutura nem os fluxos nativos do Jellyfin.
+   ========================================================================== */
+html[data-df-theme="orbita"],
+html[data-df-theme="projetor"],
+html[data-df-theme="aurora"] {
+  --df-glass: rgba(12, 14, 18, .62);
+  --df-glass-strong: rgba(8, 10, 14, .82);
+  --df-glass-soft: rgba(255, 255, 255, .055);
+  --df-border: rgba(255, 255, 255, .10);
+  --df-text: #f5f5f5;
+  --df-text-dim: #b7bbc3;
+  --df-accent: #e5b94f;
+  --df-accent-text: #17130a;
+}
+:is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) body {
+  background: transparent !important;
+  color: #f5f5f5;
+}
+:is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .backgroundContainer:not(.withBackdrop) {
+  background: transparent !important;
+  background-image: none !important;
+}
+:is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .backgroundContainer.withBackdrop {
+  background-color: rgba(5, 7, 10, .32) !important;
+  -webkit-backdrop-filter: blur(2px);
+  backdrop-filter: blur(2px);
+}
+:is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .MuiAppBar-root,
+:is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .skinHeader.semiTransparent,
+:is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .skinHeader-withBackground,
+:is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .skinHeader-blurred {
+  background: rgba(8, 10, 14, .58) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(135%) !important;
+  backdrop-filter: blur(18px) saturate(135%) !important;
+  border-bottom: 1px solid rgba(255,255,255,.08) !important;
+  box-shadow: 0 8px 28px rgba(0,0,0,.16);
+}
+:is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .mainDrawer {
+  background: rgba(9, 11, 15, .78) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(130%);
+  backdrop-filter: blur(18px) saturate(130%);
+  border-right: 1px solid rgba(255,255,255,.08) !important;
+}
+:is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .navMenuOption {
+  border-radius: 7px;
+  margin: 2px 8px;
+}
+:is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .navMenuOption-selected {
+  background: rgba(229,185,79,.14) !important;
+  color: #f0c65e !important;
+  box-shadow: inset 3px 0 0 #e5b94f !important;
+}
+:is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .paperList,
+:is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .visualCardBox,
+:is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .cardBox {
+  background: rgba(15,17,21,.48) !important;
+  border: 1px solid rgba(255,255,255,.07);
+  border-radius: 7px;
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+:is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .cardImageContainer,
+:is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .cardContent,
+:is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .cardScalable {
+  border-radius: 5px !important;
+}
+:is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .cardScalable {
+  transition: box-shadow .18s ease, filter .18s ease;
+}
+:is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .card:hover .cardScalable,
+:is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .card:focus .cardScalable {
+  box-shadow: 0 0 0 2px rgba(229,185,79,.9), 0 12px 30px rgba(0,0,0,.38) !important;
+  filter: brightness(1.06);
+}
+:is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .sectionTitle,
+:is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .sectionTitle a {
+  color: #f4f4f4 !important;
+  font-weight: 650;
+  letter-spacing: -.015em;
+}
+:is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .emby-tab-button-active,
+:is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .emby-tab-button-active .emby-button-foreground {
+  color: #edc45a !important;
+}
+:is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .itemProgressBarForeground,
+:is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .countIndicator,
+:is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .playedIndicator {
+  background-color: #e5b94f !important;
+  color: #17130a !important;
+}
+@media (max-width: 700px) {
+  :is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .mainDrawer {
+    background: rgba(8,10,14,.94) !important;
+  }
+  :is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .skinHeader.semiTransparent,
+  :is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .MuiAppBar-root {
+    background: rgba(8,10,14,.78) !important;
+  }
+}
