@@ -414,3 +414,150 @@ html[data-df-theme="aurora"][data-theme] {
 .df-theme-btn:hover, .df-theme-btn:focus-visible { background-color: rgba(255, 255, 255, 0.1); }
 .df-theme-btn:focus-visible { outline: 2px solid var(--df-accent, #00d2ff); outline-offset: 2px; }
 .df-theme-btn svg { width: 24px; height: 24px; display: block; }
+
+
+/* ==========================================================================
+   DriveFlin Cinema Browse — navegação inspirada em serviços de streaming
+   Mantém os componentes e ações nativos do Jellyfin: apenas apresentação.
+   Desktop: fileiras largas, cartazes limpos e hierarquia de catálogo.
+   Mobile: fileiras compactas, toque confortável e sem rolagem horizontal da página.
+   ========================================================================== */
+
+:root {
+  --df-catalog-gap: clamp(10px, 1.15vw, 18px);
+  --df-catalog-radius: 9px;
+}
+
+:is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) body {
+  overflow-x: hidden;
+}
+
+/* Área de catálogo: separação visual mais próxima de um streaming moderno. */
+:is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .homeSectionsContainer,
+:is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .homePage {
+  max-width: 100%;
+}
+
+:is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .homePageSection {
+  margin-block: clamp(18px, 2.4vw, 34px) !important;
+}
+
+:is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .sectionTitle {
+  font-size: clamp(1.12rem, 1.55vw, 1.55rem) !important;
+  font-weight: 750 !important;
+  letter-spacing: -0.025em;
+  line-height: 1.25;
+  margin-bottom: 12px !important;
+}
+
+:is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .sectionTitle a {
+  text-decoration: none !important;
+}
+
+/* Fileiras de conteúdo continuam sendo scrollers nativos, com navegação por controle remoto. */
+:is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .emby-scroller,
+:is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .scrollSlider {
+  scroll-behavior: smooth;
+  scrollbar-width: thin;
+  overscroll-behavior-inline: contain;
+}
+
+:is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .itemsContainer {
+  column-gap: var(--df-catalog-gap);
+  row-gap: 14px;
+}
+
+/* Cartazes: cantos discretos, fundo escuro e realce sem deslocar a fileira. */
+:is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .card,
+:is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .cardScalable,
+:is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .cardImageContainer {
+  border-radius: var(--df-catalog-radius) !important;
+  overflow: hidden;
+}
+
+:is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .cardImageContainer {
+  background: rgba(255,255,255,.045);
+}
+
+:is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .cardImage {
+  object-fit: cover;
+}
+
+:is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .cardText {
+  font-weight: 600;
+  line-height: 1.35;
+  padding-top: 7px;
+}
+
+:is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .cardText-secondary {
+  opacity: .76;
+}
+
+/* Blocos de destaque e backdrop das páginas de detalhes. */
+:is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .detailPagePrimaryContainer {
+  text-shadow: 0 2px 14px rgba(0,0,0,.55);
+}
+
+:is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .detailPagePrimaryContainer .itemName,
+:is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .detailPagePrimaryContainer h1 {
+  font-weight: 800;
+  letter-spacing: -.035em;
+}
+
+/* Navegação desktop: cabeçalho mais limpo e conteúdo aproveitando a largura disponível. */
+@media (min-width: 1100px) {
+  :is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .homeSectionsContainer {
+    padding-inline: clamp(22px, 3vw, 52px);
+  }
+
+  :is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .homePageSection {
+    margin-block: 30px !important;
+  }
+
+  :is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .sectionTitle {
+    margin-bottom: 14px !important;
+  }
+}
+
+/* Tablets e celulares: cartazes mais largos na tela, títulos legíveis e alvos de toque. */
+@media (max-width: 700px) {
+  :is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .homeSectionsContainer {
+    padding-inline: 12px !important;
+  }
+
+  :is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .homePageSection {
+    margin-block: 20px !important;
+  }
+
+  :is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .sectionTitle {
+    font-size: 1.08rem !important;
+    margin-bottom: 10px !important;
+  }
+
+  :is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .itemsContainer {
+    column-gap: 10px;
+  }
+
+  :is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .cardText {
+    font-size: .82rem;
+    padding-top: 6px;
+  }
+
+  :is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .cardScalable {
+    border-radius: 7px !important;
+  }
+
+  .df-theme-btn {
+    width: 44px;
+    height: 44px;
+    margin-inline: 3px;
+  }
+}
+
+/* Reduz animações para quem prefere movimento reduzido. */
+@media (prefers-reduced-motion: reduce) {
+  :is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .emby-scroller,
+  :is(html[data-df-theme="orbita"], html[data-df-theme="projetor"], html[data-df-theme="aurora"]) .scrollSlider {
+    scroll-behavior: auto;
+  }
+}
