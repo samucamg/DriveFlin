@@ -338,7 +338,7 @@ export function classifyRoute(method: string, rawPath: string): Access {
   const read = m === "GET" || m === "HEAD";
 
   if (m === "OPTIONS") return "anon";
-  if (p === "/" || p === "/web" || p.startsWith("/web/")) return "anon";
+  if (p === "/" || p === "/web" || p.startsWith("/web/") || p === "/downloads/wtv-tv.apk" || p === "/downloads/wtv-mobile.apk") return "anon";
   if (read && (p === "/oauth" || p === "/token" || p === "/generator")) return "anon";
   if (m === "POST" && p === "/api/oauth/exchange") return "anon";
   if (p === "/system/ping") return "anon";
