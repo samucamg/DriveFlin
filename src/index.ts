@@ -47,6 +47,17 @@ type Bindings = {
 
 const app = new Hono<{ Bindings: Bindings; Variables: { auth: SessionUser | null } }>();
 
+// Downloads públicos dos APKs WTV+: URLs estáveis no mesmo domínio do site.
+// Os binários são publicados como assets da release mais recente do GitHub.
+const WTV_RELEASE_BASE = "https://github.com/wellington2050junior-dot/DriveFlin/releases/latest/download";
+app.get("/downloads/wtv-tv.apk", (c) =>
+  c.redirect(WTV_RELEASE_BASE + "/WTV_PLUS_TV.apk", 302),
+);
+app.get("/downloads/wtv-mobile.apk", (c) =>
+  c.redirect(WTV_RELEASE_BASE + "/WTV_PLUS_CELULAR.apk", 302),
+);
+
+
 
 // Ativar CORS para todos os apps web/mobile do Jellyfin
 app.use(
