@@ -1463,7 +1463,13 @@ async function handleAuth(c: any) {
     await db.prepare("UPDATE Users SET Password = ? WHERE Id = ?").bind(hashed, user.Id).run();
     user.Password = hashed;
   }
-  await clearFailures(db, ip, username);
+  // A limpeza do histórico de tentativas é auxiliar: uma falha nessa operação
+  // não pode transformar uma autenticação válida em erro 500.
+  try {
+    await clearFailures(db, ip, username);
+  } catch (error) {
+    console.warn("[auth] Não foi possível limpar tentativas antigas; login continuará:", error);
+  }
 
   const info = extractAuth(c.req.raw);
   const token = await createSession(db, user.Id, info);
