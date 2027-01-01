@@ -15,13 +15,15 @@ async function durableWalk(env: any, jobKey: string, rootId: string, visit: (fol
     if (!count?.n) { await db.prepare("DELETE FROM SyncQueue WHERE JobKey=?").bind(jobKey).run(); await db.prepare("INSERT OR IGNORE INTO SyncQueue (JobKey, FolderId, Status, UpdatedAt) VALUES (?, ?, 'pending', unixepoch())").bind(jobKey, rootId).run(); }
   }
   // Recover a folder left in processing by a terminated Worker invocation.
-  await db.prepare("UPDATE SyncQueue SET Status='pending', UpdatedAt=unixepoch() WHERE JobKey=? AND Status='processing' AND UpdatedAt < unixepoch()-600").bind(jobKey).run();
+  // Reabre rapidamente tarefas abandonadas por encerramento do Worker.
+  await db.prepare("UPDATE SyncQueue SET Status='pending', UpdatedAt=unixepoch() WHERE JobKey=? AND Status='processing' AND UpdatedAt < unixepoch()-120").bind(jobKey).run();
   for (let i = 0; i < WALK_BATCH; i++) {
     const row = await db.prepare("SELECT FolderId FROM SyncQueue WHERE JobKey=? AND Status='pending' ORDER BY rowid LIMIT 1").bind(jobKey).first();
     if (!row?.FolderId) break;
     const folderId = String(row.FolderId);
-    const claimed = await db.prepare("UPDATE SyncQueue SET Status='processing', UpdatedAt=unixepoch() WHERE JobKey=? AND FolderId=? AND Status='pending'").bind(jobKey, folderId).run();
-    // D1 adapters may omit meta.changes; the status update itself is the claim.
+    const claimed = await db.prepare("UPDATE SyncQueue SET Status='processing', UpdatedAt=unixepoch() WHERE JobKey=? AND FolderId=? AND Status='pending' RETURNING FolderId").bind(jobKey, folderId).first();
+    // Claim atômico: execuções concorrentes não processam a mesma pasta.
+    if (!claimed?.FolderId) continue;
     console.log(`[sync] Processando pasta ${folderId} (${jobKey})`);
     const enqueue = async (childId: string) => {
       if (!childId) return;
@@ -71,8 +73,9 @@ async function syncSeriesFolder(env: any, gdrive: any, rc: any, libraryId: strin
     }
   }
 
+  // Retoma tarefas de série interrompidas após uma janela curta de segurança.
   await env.DB.prepare(
-    "UPDATE SyncQueue SET Status='pending', UpdatedAt=unixepoch() WHERE JobKey=? AND Status='processing' AND UpdatedAt < unixepoch()-600"
+    "UPDATE SyncQueue SET Status='pending', UpdatedAt=unixepoch() WHERE JobKey=? AND Status='processing' AND UpdatedAt < unixepoch()-120"
   ).bind(jobKey).run();
 
   for (let i = 0; i < SERIES_WALK_BATCH; i++) {
@@ -96,9 +99,11 @@ async function syncSeriesFolder(env: any, gdrive: any, rc: any, libraryId: strin
       throw error;
     }
 
-    await env.DB.prepare(
-      "UPDATE SyncQueue SET Status='processing', UpdatedAt=unixepoch() WHERE JobKey=? AND FolderId=? AND Status='pending'"
-    ).bind(jobKey, token).run();
+    const claimed = await env.DB.prepare(
+      "UPDATE SyncQueue SET Status='processing', UpdatedAt=unixepoch() WHERE JobKey=? AND FolderId=? AND Status='pending' RETURNING FolderId"
+    ).bind(jobKey, token).first();
+    // Uma única execução obtém a tarefa; outras deixam a fila intacta.
+    if (!claimed?.FolderId) continue;
 
     const pending: any[] = [];
     const children: string[] = [];
