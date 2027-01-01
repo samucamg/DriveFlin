@@ -2605,9 +2605,13 @@ app.get("/Items/:itemId/ThemeMedia", async (c) => {
 
     const getVideos = async (language: string) => {
       const url = "https://api.themoviedb.org/3/" + mediaType + "/" +
-        encodeURIComponent(tmdbId) + "/videos?api_key=" +
-        encodeURIComponent(c.env.TMDB_API_KEY) + "&language=" + language;
-      const response = await fetch(url, { headers: { Accept: "application/json" } });
+        encodeURIComponent(tmdbId) + "/videos?language=" + language;
+      const response = await fetch(url, {
+        headers: {
+          Accept: "application/json",
+          Authorization: "Bearer " + c.env.TMDB_API_KEY,
+        },
+      });
       if (!response.ok) return [];
       const data: any = await response.json();
       return Array.isArray(data.results) ? data.results : [];
@@ -3800,10 +3804,11 @@ const imageHandler = async (c: any) => {
     const tmdbPersonId = itemId.replace("person_", "");
     if (/^\d+$/.test(tmdbPersonId)) {
       try {
-        const pRes = await fetch(`https://api.themoviedb.org/3/person/${tmdbPersonId}?api_key=${encodeURIComponent(c.env.TMDB_API_KEY || "")}`, {
+        const pRes = await fetch(`https://api.themoviedb.org/3/person/${tmdbPersonId}`, {
           headers: {
             "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
             "Accept": "application/json",
+            "Authorization": "Bearer " + (c.env.TMDB_API_KEY || ""),
           }
         });
         if (pRes.ok) {
