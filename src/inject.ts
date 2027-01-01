@@ -259,6 +259,39 @@ window.addEventListener('load', function () {
   if (document.body) new MutationObserver(applyWtvBrand).observe(document.body, {childList:true,subtree:true});
   window.addEventListener('load', applyWtvBrand);
 })();
+
+(function () {
+  var RELEASES = 'https://github.com/wellington2050junior-dot/DriveFlin/releases';
+  function addWtvDownloads() {
+    var password = document.querySelector('input[type="password"]');
+    if (!password || document.getElementById('wtv-download-center')) return;
+    var host = password.closest('form') || password.closest('.manualLoginForm') ||
+      password.closest('.visualLoginForm') || password.parentElement;
+    if (!host) return;
+    var panel = document.createElement('section');
+    panel.id = 'wtv-download-center';
+    panel.setAttribute('aria-label', 'Aplicativos WTV+');
+    panel.style.cssText = 'max-width:520px;margin:22px auto 12px;padding:18px;border:1px solid rgba(224,174,55,.55);border-radius:18px;background:linear-gradient(145deg,rgba(25,22,17,.96),rgba(5,5,6,.96));box-shadow:0 12px 36px rgba(0,0,0,.4);color:#fff;text-align:center;';
+    panel.innerHTML =
+      '<div style="font-weight:800;font-size:19px;letter-spacing:.04em;color:#f3c65b;margin-bottom:5px">WTV+ • APLICATIVOS</div>' +
+      '<div style="font-size:13px;opacity:.8;margin-bottom:14px">Escolha a versão para seu aparelho</div>' +
+      '<div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center">' +
+      '<a href="' + RELEASES + '" target="_blank" rel="noopener" style="flex:1 1 180px;padding:12px 14px;border-radius:11px;background:linear-gradient(135deg,#f8d878,#b77916);color:#17120a;font-weight:800;text-decoration:none">📺 WTV+ para TV</a>' +
+      '<a href="' + RELEASES + '" target="_blank" rel="noopener" style="flex:1 1 180px;padding:12px 14px;border-radius:11px;background:linear-gradient(135deg,#f8d878,#b77916);color:#17120a;font-weight:800;text-decoration:none">📱 WTV+ para celular</a>' +
+      '</div><div style="font-size:11px;opacity:.65;margin-top:11px">Os APKs serão disponibilizados na área Releases do GitHub após a compilação.</div>';
+    host.parentElement.insertBefore(panel, host.nextSibling);
+  }
+  function watch() {
+    addWtvDownloads();
+    if (document.body && !window.__wtvDownloadObserver) {
+      window.__wtvDownloadObserver = new MutationObserver(addWtvDownloads);
+      window.__wtvDownloadObserver.observe(document.body, {childList:true,subtree:true});
+    }
+  }
+  watch();
+  window.addEventListener('load', watch);
+  setInterval(addWtvDownloads, 1500);
+})();
 </script>
 `;
 }
