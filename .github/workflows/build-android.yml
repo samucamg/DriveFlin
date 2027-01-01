@@ -31,6 +31,8 @@ jobs:
             rsvg-convert -w $2 -h $2 public/assets/brand/wtv-logo.svg -o android-app/app/src/main/res/$1/ic_launcher.png
             cp android-app/app/src/main/res/$1/ic_launcher.png android-app/app/src/main/res/$1/ic_launcher_round.png
           done
+          mkdir -p android-app/app/src/main/res/drawable-nodpi
+          rsvg-convert -w 512 -h 512 public/assets/brand/wtv-logo.svg -o android-app/app/src/main/res/drawable-nodpi/wtv_logo.png
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
