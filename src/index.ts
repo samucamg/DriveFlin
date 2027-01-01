@@ -817,6 +817,7 @@ app.get("/socket/*", (c) => {
   return c.text("WebSocket upgrade expected", 426);
 });
 
+// Configuração administrativa: erros de D1 são retornados ao cliente, nunca mascarados como sucesso.
 // Web UI Requirements & Administration
 const defaultBrandingConfig = {
   LoginDisclaimer: "",
