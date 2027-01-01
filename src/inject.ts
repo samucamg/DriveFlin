@@ -261,8 +261,8 @@ window.addEventListener('load', function () {
 })();
 
 (function () {
-  var TV_APK = 'https://github.com/wellington2050junior-dot/DriveFlin/releases/latest/download/WTV_PLUS_TV.apk';
-  var MOBILE_APK = 'https://github.com/wellington2050junior-dot/DriveFlin/releases/latest/download/WTV_PLUS_CELULAR.apk';
+  var TV_APK = '/downloads/wtv-tv.apk';
+  var MOBILE_APK = '/downloads/wtv-mobile.apk';
   function addWtvDownloads() {
     var login = document.querySelector('#loginPage');
     if (!login) return;
