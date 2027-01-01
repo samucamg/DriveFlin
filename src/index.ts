@@ -2561,28 +2561,80 @@ app.get("/Items/Filters2", (c) =>
 );
 
 app.get("/Items/:itemId/Ancestors", (c) => c.json([]));
-app.get("/Items/:itemId/ThemeMedia", (c) => {
+app.get("/Items/:itemId/ThemeMedia", async (c) => {
   const itemId = c.req.param("itemId");
-  return c.json({
-    ThemeVideosResult: {
-      OwnerId: itemId,
-      Items: [],
-      TotalRecordCount: 0,
-      StartIndex: 0,
-    },
-    ThemeSongsResult: {
-      OwnerId: itemId,
-      Items: [],
-      TotalRecordCount: 0,
-      StartIndex: 0,
-    },
+  const empty = {
+    ThemeVideosResult: { OwnerId: itemId, Items: [], TotalRecordCount: 0, StartIndex: 0 },
+    ThemeSongsResult: { OwnerId: itemId, Items: [], TotalRecordCount: 0, StartIndex: 0 },
     SoundtrackSongsResult: {
       OwnerId: "00000000000000000000000000000000",
       Items: [],
       TotalRecordCount: 0,
       StartIndex: 0,
     },
-  });
+    WtvTrailer: null,
+  };
+
+  try {
+    let item: any = await c.env.DB.prepare(
+      "SELECT Id, Uuid, Name, Type, ParentId, TmdbId FROM Items WHERE Id = ? OR Uuid = ? LIMIT 1"
+    ).bind(itemId, itemId).first();
+    if (!item) return c.json(empty);
+
+    // Episódios usam o trailer da série correspondente.
+    if (item.Type === "Episode") {
+      const season: any = item.ParentId
+        ? await c.env.DB.prepare("SELECT Id, ParentId, Type FROM Items WHERE Id = ?").bind(item.ParentId).first()
+        : null;
+      const seriesId = season?.Type === "Series" ? season.Id : season?.ParentId;
+      if (seriesId) {
+        const series: any = await c.env.DB.prepare(
+          "SELECT Id, Name, Type, TmdbId FROM Items WHERE Id = ?"
+        ).bind(seriesId).first();
+        if (series) item = series;
+      }
+    }
+
+    const mediaType = item.Type === "Series" ? "tv" : "movie";
+    let tmdbId = item.TmdbId ? String(item.TmdbId) : "";
+    if (!tmdbId && (item.Type === "Movie" || item.Type === "Series")) {
+      const found = await searchTmdb(c.env.TMDB_API_KEY, item.Name || "", item.Type);
+      if (found) tmdbId = String(found.id);
+    }
+    if (!tmdbId || !c.env.TMDB_API_KEY) return c.json(empty);
+
+    const getVideos = async (language: string) => {
+      const url = "https://api.themoviedb.org/3/" + mediaType + "/" +
+        encodeURIComponent(tmdbId) + "/videos?api_key=" +
+        encodeURIComponent(c.env.TMDB_API_KEY) + "&language=" + language;
+      const response = await fetch(url, { headers: { Accept: "application/json" } });
+      if (!response.ok) return [];
+      const data: any = await response.json();
+      return Array.isArray(data.results) ? data.results : [];
+    };
+
+    let videos = await getVideos("pt-BR");
+    if (!videos.some((v: any) => v.site === "YouTube" && (v.type === "Trailer" || v.type === "Teaser"))) {
+      videos = videos.concat(await getVideos("en-US"));
+    }
+    const trailer = videos.find((v: any) => v.site === "YouTube" && v.type === "Trailer" && v.official)
+      || videos.find((v: any) => v.site === "YouTube" && v.type === "Trailer")
+      || videos.find((v: any) => v.site === "YouTube" && v.type === "Teaser");
+
+    if (!trailer?.key) return c.json(empty);
+    return c.json({
+      ...empty,
+      WtvTrailer: {
+        key: String(trailer.key),
+        name: String(trailer.name || "Trailer"),
+        site: "YouTube",
+        type: String(trailer.type || "Trailer"),
+      },
+    });
+  } catch (error) {
+    console.error("[TMDB] trailer lookup failed:", error);
+    return c.json(empty);
+  }
 });
 app.get("/Items/:itemId/Similar", (c) =>
   c.json({ Items: [], TotalRecordCount: 0 }),
