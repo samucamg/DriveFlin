@@ -261,7 +261,8 @@ window.addEventListener('load', function () {
 })();
 
 (function () {
-  var RELEASES = 'https://github.com/wellington2050junior-dot/DriveFlin/releases';
+  var TV_APK = 'https://github.com/wellington2050junior-dot/DriveFlin/releases/latest/download/WTV_PLUS_TV.apk';
+  var MOBILE_APK = 'https://github.com/wellington2050junior-dot/DriveFlin/releases/latest/download/WTV_PLUS_CELULAR.apk';
   function addWtvDownloads() {
     var password = document.querySelector('input[type="password"]');
     if (!password || document.getElementById('wtv-download-center')) return;
@@ -276,9 +277,9 @@ window.addEventListener('load', function () {
       '<div style="font-weight:800;font-size:19px;letter-spacing:.04em;color:#f3c65b;margin-bottom:5px">WTV+ • APLICATIVOS</div>' +
       '<div style="font-size:13px;opacity:.8;margin-bottom:14px">Escolha a versão para seu aparelho</div>' +
       '<div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center">' +
-      '<a href="' + RELEASES + '" target="_blank" rel="noopener" style="flex:1 1 180px;padding:12px 14px;border-radius:11px;background:linear-gradient(135deg,#f8d878,#b77916);color:#17120a;font-weight:800;text-decoration:none">📺 WTV+ para TV</a>' +
-      '<a href="' + RELEASES + '" target="_blank" rel="noopener" style="flex:1 1 180px;padding:12px 14px;border-radius:11px;background:linear-gradient(135deg,#f8d878,#b77916);color:#17120a;font-weight:800;text-decoration:none">📱 WTV+ para celular</a>' +
-      '</div><div style="font-size:11px;opacity:.65;margin-top:11px">Os APKs serão disponibilizados na área Releases do GitHub após a compilação.</div>';
+      '<a href="' + TV_APK + '" style="flex:1 1 180px;padding:12px 14px;border-radius:11px;background:linear-gradient(135deg,#f8d878,#b77916);color:#17120a;font-weight:800;text-decoration:none">📺 Baixar WTV+ para TV</a>' +
+      '<a href="' + MOBILE_APK + '" style="flex:1 1 180px;padding:12px 14px;border-radius:11px;background:linear-gradient(135deg,#f8d878,#b77916);color:#17120a;font-weight:800;text-decoration:none">📱 Baixar WTV+ para celular</a>' +
+      '</div><div style="font-size:11px;opacity:.65;margin-top:11px">Instaladores Android oficiais do WTV+ hospedados no GitHub.</div>';
     host.parentElement.insertBefore(panel, host.nextSibling);
   }
   function watch() {
