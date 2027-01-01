@@ -271,28 +271,26 @@ window.addEventListener('load', function () {
     var panel = document.createElement('section');
     panel.id = 'wtv-download-center';
     panel.setAttribute('aria-label', 'Downloads dos aplicativos WTV+');
-    panel.style.cssText = 'box-sizing:border-box;width:min(92vw,480px);margin:20px auto 24px;padding:18px;border:1px solid rgba(224,174,55,.55);border-radius:18px;background:linear-gradient(145deg,rgba(25,22,17,.97),rgba(5,5,6,.98));box-shadow:0 12px 36px rgba(0,0,0,.4);color:#fff;text-align:center;position:relative;z-index:5;';
+    panel.style.cssText = 'box-sizing:border-box;width:min(92vw,480px);margin:20px auto 24px;padding:18px;border:1px solid rgba(160,160,160,.38);border-radius:14px;background:rgba(18,18,18,.96);box-shadow:0 10px 30px rgba(0,0,0,.35);color:#f5f5f5;text-align:center;position:relative;z-index:5;';
     panel.innerHTML =
       '<img src="/assets/brand/wtv-logo.svg" alt="WTV+" style="width:58px;height:58px;object-fit:contain;margin-bottom:8px">' +
-      '<div style="font-weight:800;font-size:18px;color:#f3c65b;margin-bottom:5px">BAIXAR APLICATIVO WTV+</div>' +
-      '<div style="font-size:13px;opacity:.85;margin-bottom:14px">Escolha o dispositivo para instalar</div>' +
+      '<div style="font-weight:700;font-size:18px;color:#f5f5f5;margin-bottom:5px">APLICATIVOS WTV+</div>' +
+      '<div style="font-size:13px;opacity:.82;margin-bottom:14px">Escolha seu dispositivo</div>' +
       '<div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center">' +
-      '<a data-wtv-download="tv" href="' + TV_APK + '" rel="noopener" style="box-sizing:border-box;display:block;flex:1 1 155px;padding:14px 10px;border-radius:11px;background:linear-gradient(135deg,#f8d878,#b77916);color:#17120a;font-weight:800;text-decoration:none">📺 BAIXAR PARA TV</a>' +
-      '<a data-wtv-download="mobile" href="' + MOBILE_APK + '" rel="noopener" style="box-sizing:border-box;display:block;flex:1 1 155px;padding:14px 10px;border-radius:11px;background:linear-gradient(135deg,#f8d878,#b77916);color:#17120a;font-weight:800;text-decoration:none">📱 BAIXAR PARA CELULAR</a>' +
-      '</div><div data-wtv-status role="status" aria-live="polite" style="display:none;margin-top:14px;font-size:13px;color:#f8d878"></div>' +
-      '<div style="font-size:11px;opacity:.65;margin-top:11px">O download é gerenciado pelo navegador ou pelo Android.</div>';
+      '<a data-wtv-download="tv" href="' + TV_APK + '" download="WTV_PLUS_TV.apk" rel="noopener" style="box-sizing:border-box;display:block;flex:1 1 155px;padding:14px 10px;border-radius:10px;border:1px solid #777;background:#292929;color:#fff;font-weight:700;text-decoration:none">📺 BAIXAR PARA TV</a>' +
+      '<a data-wtv-download="mobile" href="' + MOBILE_APK + '" download="WTV_PLUS_CELULAR.apk" rel="noopener" style="box-sizing:border-box;display:block;flex:1 1 155px;padding:14px 10px;border-radius:10px;border:1px solid #777;background:#292929;color:#fff;font-weight:700;text-decoration:none">📱 BAIXAR PARA CELULAR</a>' +
+      '</div><div data-wtv-status role="status" aria-live="polite" style="display:none;margin-top:14px;font-size:13px;color:#ddd"></div>' +
+      '<div style="font-size:11px;opacity:.7;margin-top:11px">Acompanhe a transferência no navegador ou nas notificações da TV/celular. O sistema avisará quando terminar.</div>';
     panel.addEventListener('click', function(ev) {
       var link = ev.target.closest('a[data-wtv-download]');
       if (!link) return;
-      // Navegação direta no mesmo contexto: sem fetch, popup, formulário ou segundo clique.
-      // O navegador/gerenciador do sistema trata o arquivo APK e a transferência.
-      ev.preventDefault();
+      // Mantém o download nativo do navegador/WebView: sem redirecionamento via JS.
+      // O Android DownloadManager e os navegadores exibem o progresso e a conclusão reais.
       var status = panel.querySelector('[data-wtv-status]');
       var label = link.getAttribute('data-wtv-download') === 'tv' ? 'WTV+ para TV' : 'WTV+ para celular';
       status.style.display = 'block';
-      status.textContent = 'Abrindo o download ' + label + '…';
+      status.textContent = 'Download de ' + label + ' iniciado. Acompanhe o progresso nas notificações ou no gerenciador de downloads.';
       link.setAttribute('aria-busy', 'true');
-      window.location.assign(link.href);
     });
     // Insere fora do formulário para não submeter o login ao tocar nos downloads.
     var form = login.querySelector('form, .manualLoginForm, .visualLoginForm');
