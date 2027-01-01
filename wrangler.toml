@@ -25,7 +25,7 @@ database_name = "jellyfin_db_prod"
 database_id = "665de5a9-f05e-4615-b469-896997fe99f2"
 
 [triggers]
-crons = ["0 * * * *"]
+crons = ["*/5 * * * *"]
 
 [observability]
 enabled = true

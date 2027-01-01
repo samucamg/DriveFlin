@@ -2,23 +2,61 @@ import { GoogleDrive } from './gdrive';
 import { Cipher } from '@fyears/rclone-crypt';
 import { toValidUuid } from './index';
 
-// Walk every nested folder in a series; pagination is handled by GoogleDrive.listFolder.
+const FOLDER_MIME = "application/vnd.google-apps.folder";
+const WALK_BATCH = 20;
+
+async function durableWalk(env: any, jobKey: string, rootId: string, visit: (folderId: string, enqueue: (id: string) => Promise<void>) => Promise<void>): Promise<boolean> {
+  const db = env.DB;
+  await db.prepare("INSERT INTO SyncJobs (JobKey, Status, UpdatedAt) VALUES (?, 'running', unixepoch()) ON CONFLICT(JobKey) DO UPDATE SET Status=CASE WHEN SyncJobs.Status='completed' AND SyncJobs.UpdatedAt < unixepoch()-21600 THEN 'running' ELSE SyncJobs.Status END, UpdatedAt=CASE WHEN SyncJobs.Status='completed' AND SyncJobs.UpdatedAt < unixepoch()-21600 THEN unixepoch() ELSE SyncJobs.UpdatedAt END").bind(jobKey).run();
+  const job = await db.prepare("SELECT Status FROM SyncJobs WHERE JobKey=?").bind(jobKey).first();
+  if (!job || job.Status === "running") {
+    const count = await db.prepare("SELECT COUNT(*) AS n FROM SyncQueue WHERE JobKey=? AND Status IN ('pending','processing')").bind(jobKey).first();
+    if (!count?.n) { await db.prepare("DELETE FROM SyncQueue WHERE JobKey=?").bind(jobKey).run(); await db.prepare("INSERT OR IGNORE INTO SyncQueue (JobKey, FolderId, Status, UpdatedAt) VALUES (?, ?, 'pending', unixepoch())").bind(jobKey, rootId).run(); }
+  }
+  // Recover a folder left in processing by a terminated Worker invocation.
+  await db.prepare("UPDATE SyncQueue SET Status='pending', UpdatedAt=unixepoch() WHERE JobKey=? AND Status='processing' AND UpdatedAt < unixepoch()-600").bind(jobKey).run();
+  for (let i = 0; i < WALK_BATCH; i++) {
+    const row = await db.prepare("SELECT FolderId FROM SyncQueue WHERE JobKey=? AND Status='pending' ORDER BY rowid LIMIT 1").bind(jobKey).first();
+    if (!row?.FolderId) break;
+    const folderId = String(row.FolderId);
+    const claimed = await db.prepare("UPDATE SyncQueue SET Status='processing', UpdatedAt=unixepoch() WHERE JobKey=? AND FolderId=? AND Status='pending'").bind(jobKey, folderId).run();
+    if (!claimed?.meta?.changes) continue;
+    const enqueue = async (childId: string) => {
+      if (!childId) return;
+      await db.prepare("INSERT OR IGNORE INTO SyncQueue (JobKey, FolderId, Status, UpdatedAt) VALUES (?, ?, 'pending', unixepoch())").bind(jobKey, childId).run();
+    };
+    try {
+      await visit(folderId, enqueue);
+      await db.prepare("UPDATE SyncQueue SET Status='done', UpdatedAt=unixepoch() WHERE JobKey=? AND FolderId=?").bind(jobKey, folderId).run();
+      await db.prepare("UPDATE SyncJobs SET UpdatedAt=unixepoch() WHERE JobKey=?").bind(jobKey).run();
+    } catch (error) {
+      await db.prepare("UPDATE SyncQueue SET Status='pending', UpdatedAt=unixepoch() WHERE JobKey=? AND FolderId=?").bind(jobKey, folderId).run();
+      throw error;
+    }
+  }
+  const remaining = await db.prepare("SELECT COUNT(*) AS n FROM SyncQueue WHERE JobKey=? AND Status IN ('pending','processing')").bind(jobKey).first();
+  if (!remaining?.n) {
+    await db.prepare("UPDATE SyncJobs SET Status='completed', UpdatedAt=unixepoch() WHERE JobKey=?").bind(jobKey).run();
+    return true;
+  }
+  return false;
+}
+
 async function syncSeriesFolder(env: any, gdrive: any, rc: any, libraryId: string, seriesId: string, seriesFolderId: string, seenIds: string[]) {
   const rootSeasonId = `season_${seriesFolderId}_s1`;
   const queue: Array<{id:string; seasonId:string; seasonNumber:number}> = [{id:seriesFolderId, seasonId:rootSeasonId, seasonNumber:1}];
   const visited = new Set<string>();
   let pending: any[] = [];
-  let queueIndex = 0;
-  while (queueIndex < queue.length) {
-    const current = queue[queueIndex++];
+  while (queue.length) {
+    const current = queue.shift()!;
     if (visited.has(current.id)) continue;
     visited.add(current.id);
     for await (const item of gdrive.iterateFolder(current.id)) {
       const fileId = item.shortcutDetails?.targetId || item.id;
       const mime = item.shortcutDetails?.targetMimeType || item.mimeType;
-      let name = item.name;
-      try { name = await rc.decryptFileName(item.name); } catch (e) {}
-      if (mime === "application/vnd.google-apps.folder") {
+      let name = item.name || "";
+      try { name = await rc.decryptFileName(name); } catch {}
+      if (mime === FOLDER_MIME) {
         const match = name.match(/(?:^|[^a-z])(?:S|Season\s*|Temporada\s*)(\d+)/i);
         const seasonNumber = match ? parseInt(match[1], 10) : current.seasonNumber;
         const seasonId = match ? `season_${fileId}` : current.seasonId;
@@ -45,113 +83,80 @@ async function syncSeriesFolder(env: any, gdrive: any, rc: any, libraryId: strin
   if (pending.length) await env.DB.batch(pending);
 }
 
-// Iterative traversal without a depth cap; visited IDs prevent circular shortcuts.
 async function syncAllFilesInTree(env: any, gdrive: any, rc: any, libraryId: string, rootFolderId: string, seenIds: string[], kind: "Movie" | "Audio") {
-  const queue = [rootFolderId];
-  const visited = new Set<string>();
-  let pending: any[] = [];
   const extensions = kind === "Movie" ? /\.(mp4|mkv|avi|webm|m4v|mov|wmv)$/i : /\.(mp3|flac|m4a|ogg|wav|aac)$/i;
   const prefix = kind === "Movie" ? "movie_" : "audio_";
-  let queueIndex = 0;
-  while (queueIndex < queue.length) {
-    const folderId = queue[queueIndex++];
-    if (visited.has(folderId)) continue;
-    visited.add(folderId);
+  return durableWalk(env, `${libraryId}:${kind}`, rootFolderId, async (folderId, enqueue) => {
+    let pending: any[] = [];
     for await (const item of gdrive.iterateFolder(folderId)) {
       const fileId = item.shortcutDetails?.targetId || item.id;
       const mime = item.shortcutDetails?.targetMimeType || item.mimeType;
-      if (mime === "application/vnd.google-apps.folder") {
-        if (!visited.has(fileId)) queue.push(fileId);
-        continue;
-      }
-      let name = item.name;
-      try { name = await rc.decryptFileName(item.name); } catch (e) {}
+      if (mime === FOLDER_MIME) { await enqueue(fileId); continue; }
+      let name = item.name || "";
+      try { name = await rc.decryptFileName(name); } catch {}
       if (!extensions.test(name)) continue;
       const rowId = prefix + fileId;
       seenIds.push(rowId);
       pending.push(env.DB.prepare("INSERT INTO Items (Id, ParentId, LibraryId, Type, Name, FileId, EncryptedName, Size, Uuid) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(Id) DO UPDATE SET Name=CASE WHEN Items.TmdbId IS NULL THEN excluded.Name ELSE Items.Name END, Size=excluded.Size, FileId=excluded.FileId, EncryptedName=excluded.EncryptedName, Uuid=excluded.Uuid").bind(rowId, libraryId, libraryId, kind, name, fileId, item.name, item.size || 0, toValidUuid(rowId)));
       if (pending.length >= 50) { await env.DB.batch(pending); pending = []; }
     }
-  }
-  if (pending.length) await env.DB.batch(pending);
+    if (pending.length) await env.DB.batch(pending);
+  });
 }
 
-// Indexa bibliotecas sem tipo reconhecido sem descartar conteúdo: vídeos e áudio em qualquer nível.
 async function syncMixedMediaTree(env: any, gdrive: any, rc: any, libraryId: string, rootFolderId: string, seenIds: string[]) {
-  const queue = [rootFolderId];
-  const visited = new Set<string>();
   const videoExt = /\.(mp4|mkv|avi|webm|m4v|mov|wmv|mpeg|mpg|m2ts)$/i;
   const audioExt = /\.(mp3|flac|m4a|ogg|wav|aac|opus|wma)$/i;
-  let pending: any[] = [];
-  for (let cursor = 0; cursor < queue.length; cursor++) {
-    const folderId = queue[cursor];
-    if (visited.has(folderId)) continue;
-    visited.add(folderId);
+  return durableWalk(env, `${libraryId}:Mixed`, rootFolderId, async (folderId, enqueue) => {
+    let pending: any[] = [];
     for await (const item of gdrive.iterateFolder(folderId)) {
       const fileId = item.shortcutDetails?.targetId || item.id;
       const mime = item.shortcutDetails?.targetMimeType || item.mimeType || "";
-      if (mime === "application/vnd.google-apps.folder") {
-        if (!visited.has(fileId)) queue.push(fileId);
-        continue;
-      }
+      if (mime === FOLDER_MIME) { await enqueue(fileId); continue; }
       let name = item.name || "";
-      try { name = await rc.decryptFileName(name); } catch (e) {}
-      const kind = mime.startsWith("audio/") || audioExt.test(name) ? "Audio"
-        : (mime.startsWith("video/") || videoExt.test(name) ? "Movie" : null);
+      try { name = await rc.decryptFileName(name); } catch {}
+      const kind = mime.startsWith("audio/") || audioExt.test(name) ? "Audio" : (mime.startsWith("video/") || videoExt.test(name) ? "Movie" : null);
       if (!kind) continue;
       const rowId = (kind === "Audio" ? "audio_" : "movie_") + fileId;
       seenIds.push(rowId);
       pending.push(env.DB.prepare("INSERT INTO Items (Id, ParentId, LibraryId, Type, Name, FileId, EncryptedName, Size, Uuid) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(Id) DO UPDATE SET Name=CASE WHEN Items.TmdbId IS NULL THEN excluded.Name ELSE Items.Name END, Size=excluded.Size, FileId=excluded.FileId, EncryptedName=excluded.EncryptedName, Uuid=excluded.Uuid").bind(rowId, libraryId, libraryId, kind, name, fileId, item.name, item.size || 0, toValidUuid(rowId)));
       if (pending.length >= 50) { await env.DB.batch(pending); pending = []; }
     }
-  }
-  if (pending.length) await env.DB.batch(pending);
+    if (pending.length) await env.DB.batch(pending);
+  });
 }
 
-// Discover series folders even when libraries contain arbitrary grouping folders (A-Z, genre, etc.).
 async function syncTvLibrary(env: any, gdrive: any, rc: any, libraryId: string, rootFolderId: string, seenIds: string[]) {
-  const queue = [rootFolderId];
-  const visited = new Set<string>();
-  let queueIndex = 0;
-  while (queueIndex < queue.length) {
-    const folderId = queue[queueIndex++];
-    if (visited.has(folderId)) continue;
-    visited.add(folderId);
+  return durableWalk(env, `${libraryId}:TV`, rootFolderId, async (folderId, enqueue) => {
     const folders: any[] = [];
     let directVideos = false;
     let hasSeasonFolder = false;
     for await (const item of gdrive.iterateFolder(folderId)) {
       const mime = item.shortcutDetails?.targetMimeType || item.mimeType || "";
-      if (mime === "application/vnd.google-apps.folder") {
+      if (mime === FOLDER_MIME) {
         folders.push(item);
         let folderName = item.name || "";
-        try { folderName = await rc.decryptFileName(folderName); } catch (e) {}
+        try { folderName = await rc.decryptFileName(folderName); } catch {}
         if (/^(?:S\d+|Season|Temporada)/i.test(folderName)) hasSeasonFolder = true;
-        continue;
-      }
-      if (!directVideos) {
-        let candidateName = item.name || "";
-        try { candidateName = await rc.decryptFileName(candidateName); } catch (e) {}
-        if (mime.startsWith("video/") || /\.(mp4|mkv|avi|webm|m4v|mov|wmv)$/i.test(candidateName)) directVideos = true;
+      } else {
+        let name = item.name || "";
+        try { name = await rc.decryptFileName(name); } catch {}
+        if (mime.startsWith("video/") || /\.(mp4|mkv|avi|webm|m4v|mov|wmv)$/i.test(name)) directVideos = true;
       }
     }
     const isSeries = folderId !== rootFolderId && (directVideos || hasSeasonFolder);
-
     if (isSeries) {
-      const folderMeta = await gdrive.getFile(folderId);
-      let seriesName = folderMeta?.name || folderId;
-      try { seriesName = await rc.decryptFileName(seriesName); } catch (e) {}
+      const meta = await gdrive.getFile(folderId);
+      let seriesName = meta?.name || folderId;
+      try { seriesName = await rc.decryptFileName(seriesName); } catch {}
       const seriesId = `series_${folderId}`;
       seenIds.push(seriesId);
       await env.DB.prepare("INSERT INTO Items (Id, ParentId, LibraryId, Type, Name, FolderId, Uuid) VALUES (?, ?, ?, 'Series', ?, ?, ?) ON CONFLICT(Id) DO UPDATE SET Name=CASE WHEN Items.TmdbId IS NULL THEN excluded.Name ELSE Items.Name END, FolderId=excluded.FolderId, Uuid=excluded.Uuid").bind(seriesId, libraryId, libraryId, seriesName, folderId, toValidUuid(seriesId)).run();
       await syncSeriesFolder(env, gdrive, rc, libraryId, seriesId, folderId, seenIds);
-      continue;
+      return;
     }
-    for (const child of folders) {
-      const childId = child.shortcutDetails?.targetId || child.id;
-      if (!visited.has(childId)) queue.push(childId);
-    }
-  }
+    for (const child of folders) await enqueue(child.shortcutDetails?.targetId || child.id);
+  });
 }
 
 export async function runSync(env: any) {
@@ -159,135 +164,63 @@ export async function runSync(env: any) {
   const rc = new Cipher('base32');
   rc.dirNameEncrypt = false;
   if (env.RCLONE_PASS) await rc.key(env.RCLONE_PASS, env.RCLONE_SALT || '');
-
   const { results: libraries } = await env.DB.prepare("SELECT * FROM Libraries ORDER BY Name").all();
-  const summary: Array<{ libraryId: string; name: string; indexed: number; status: string }> = [];
+  const summary: Array<{libraryId:string; name:string; indexed:number; status:string}> = [];
   const failures: string[] = [];
 
   for (const lib of libraries || []) {
     const libraryId = String(lib.Id || "");
     const libraryName = String(lib.Name || libraryId || "Biblioteca");
-    const libraryFolderId = String(lib.FolderId || "");
-    if (!libraryId || !libraryFolderId) {
-      failures.push(`${libraryName}: biblioteca sem ID ou pasta configurada`);
-      continue;
-    }
-    if (libraryFolderId === "root" && gdrive.teamDriveId) {
-      failures.push(`${libraryName}: pasta raiz ambígua com Shared Drive configurado; configure o ID exato da pasta`);
-      continue;
-    }
-
+    const rootId = String(lib.FolderId || "");
+    if (!libraryId || !rootId) { failures.push(`${libraryName}: biblioteca sem ID ou pasta configurada`); continue; }
+    if (rootId === "root" && gdrive.teamDriveId) { failures.push(`${libraryName}: pasta raiz ambígua com Shared Drive; configure o ID exato`); continue; }
     try {
       const collectionType = String(lib.CollectionType || "").toLowerCase().replace(/[^a-z]/g, "");
       const normalizedName = libraryName.toLowerCase();
-      const isTvLib = ["tvshows", "tvshow", "series", "shows"].includes(collectionType)
-        || /serie|série|tv|show/.test(normalizedName);
-      const isMovieLib = ["movies", "movie", "homevideos", "homevideo", "moviesandtv"].includes(collectionType)
-        || /filme|movie|cinema|video/.test(normalizedName);
-      const isMusicLib = ["music", "audio", "musicvideos"].includes(collectionType)
-        || /musica|música|audio|áudio/.test(normalizedName);
-
-      // Verifica acesso e paginação da pasta-raiz antes de alterar o catálogo.
-      // Confirma acesso à raiz sem materializar todas as páginas em memória.
-      for await (const _item of gdrive.iterateFolder(libraryFolderId)) break;
-      const seenIds: string[] = [];
-
-      if (isTvLib) {
-        await syncTvLibrary(env, gdrive, rc, libraryId, libraryFolderId, seenIds);
-      } else if (isMovieLib) {
-        await syncAllFilesInTree(env, gdrive, rc, libraryId, libraryFolderId, seenIds, "Movie");
-      } else if (isMusicLib) {
-        await syncAllFilesInTree(env, gdrive, rc, libraryId, libraryFolderId, seenIds, "Audio");
-      } else {
-        // Tipos novos/desconhecidos não são ignorados: indexa vídeo e áudio recursivamente.
-        await syncMixedMediaTree(env, gdrive, rc, libraryId, libraryFolderId, seenIds);
-      }
-
-      // Só remove registros antigos depois de uma varredura completa sem erro.
-      const allLibItems: any = await env.DB.prepare("SELECT Id FROM Items WHERE LibraryId = ?").bind(libraryId).all();
-      const seenSet = new Set(seenIds);
-      const toDelete = (allLibItems.results || []).map((r: any) => r.Id).filter((id: string) => !seenSet.has(id));
-      for (let i = 0; i < toDelete.length; i += 50) {
-        const chunk = toDelete.slice(i, i + 50);
-        const placeholders = chunk.map(() => '?').join(',');
-        await env.DB.prepare(`DELETE FROM Items WHERE Id IN (${placeholders})`).bind(...chunk).run();
-      }
-
-      summary.push({ libraryId, name: libraryName, indexed: seenIds.length, status: "completed" });
-      console.log(`[sync] Biblioteca concluída: ${libraryName}; ${seenIds.length} itens indexados`);
+      const isTv = ["tvshows","tvshow","series","shows"].includes(collectionType) || /serie|série|tv|show/.test(normalizedName);
+      const isMovie = ["movies","movie","homevideos","homevideo","moviesandtv"].includes(collectionType) || /filme|movie|cinema|video/.test(normalizedName);
+      const isMusic = ["music","audio","musicvideos"].includes(collectionType) || /musica|música|audio|áudio/.test(normalizedName);
+      for await (const _item of gdrive.iterateFolder(rootId)) break;
+      const seen: string[] = [];
+      let complete: boolean;
+      if (isTv) complete = await syncTvLibrary(env, gdrive, rc, libraryId, rootId, seen);
+      else if (isMovie) complete = await syncAllFilesInTree(env, gdrive, rc, libraryId, rootId, seen, "Movie");
+      else if (isMusic) complete = await syncAllFilesInTree(env, gdrive, rc, libraryId, rootId, seen, "Audio");
+      else complete = await syncMixedMediaTree(env, gdrive, rc, libraryId, rootId, seen);
+      summary.push({libraryId, name:libraryName, indexed:seen.length, status:complete ? "completed" : "in_progress"});
     } catch (err: any) {
       const message = String(err?.message || err || "erro desconhecido");
       failures.push(`${libraryName}: ${message}`);
-      summary.push({ libraryId, name: libraryName, indexed: 0, status: "failed" });
-      console.error(`[sync] Falha na biblioteca ${libraryName} (${libraryId}):`, err);
+      summary.push({libraryId, name:libraryName, indexed:0, status:"failed"});
+      console.error("[sync] Falha na biblioteca", libraryName, err);
     }
   }
-
-  if (failures.length) {
-    throw new Error(`Sincronização incompleta: ${failures.length} biblioteca(s) falharam. ${failures.join(" | ")}`);
-  }
-
-  // Background TMDB Metadata Enrichment
+  // Metadata enrichment remains best-effort and runs after durable folder work.
   try {
-    console.log("Running background TMDB metadata enrichment...");
     const { searchTmdb, getTmdbDetails } = await import('./tmdb');
-    
-    const missingMetadata = await env.DB.prepare("SELECT * FROM Items WHERE TmdbId IS NULL AND (Type = 'Movie' OR Type = 'Series') LIMIT 50").all();
-    
-    if (missingMetadata.results && missingMetadata.results.length > 0) {
-      console.log(`Enriching ${missingMetadata.results.length} items with TMDB metadata...`);
-      for (const row of missingMetadata.results) {
-         const searchRes = await searchTmdb(env.TMDB_API_KEY, row.Name, row.Type);
-         if (searchRes) {
-            const tmdbDet = await getTmdbDetails(env.TMDB_API_KEY, searchRes.id, row.Type);
-            if (tmdbDet) {
-                const mediaInfoStr = JSON.stringify({
-                  tmdb: {
-                    id: tmdbDet.id,
-                    title: tmdbDet.title,
-                    overview: tmdbDet.overview,
-                    tagline: tmdbDet.tagline,
-                    genres: tmdbDet.genres,
-                    people: tmdbDet.people,
-                    studios: tmdbDet.studios,
-                    voteAverage: tmdbDet.voteAverage,
-                    releaseDate: tmdbDet.releaseDate,
-                    posterPath: tmdbDet.posterPath,
-                    backdropPath: tmdbDet.backdropPath,
-                  }
-                });
-                
-                await env.DB.prepare(`
-                  UPDATE Items SET 
-                    TmdbId = ?, 
-                    PrimaryImageFileId = COALESCE(PrimaryImageFileId, ?), 
-                    BackdropImageFileId = COALESCE(BackdropImageFileId, ?),
-                    Overview = COALESCE(Overview, ?),
-                    Name = ?,
-                    MediaInfo = ?
-                  WHERE Id = ?
-                `).bind(
-                  searchRes.id, 
-                  tmdbDet.posterPath, 
-                  tmdbDet.backdropPath, 
-                  tmdbDet.overview,
-                  tmdbDet.title || row.Name,
-                  mediaInfoStr,
-                  row.Id
-                ).run();
-            } else {
-                // Fallback if details fail
-                await env.DB.prepare("UPDATE Items SET TmdbId = ?, Name = ? WHERE Id = ?").bind(searchRes.id, searchRes.title || row.Name, row.Id).run();
-            }
-         } else {
-            // Mark as searched so we don't retry every time in the next runs (could use a dummy TMDB ID like -1)
-            await env.DB.prepare("UPDATE Items SET TmdbId = ? WHERE Id = ?").bind("-1", row.Id).run();
-         }
+    const missing = await env.DB.prepare("SELECT * FROM Items WHERE TmdbId IS NULL AND (Type='Movie' OR Type='Series') LIMIT 50").all();
+    for (const row of missing.results || []) {
+      const search = await searchTmdb(env.TMDB_API_KEY, row.Name, row.Type);
+      if (!search) {
+        await env.DB.prepare("UPDATE Items SET TmdbId='-1' WHERE Id=?").bind(row.Id).run();
+        continue;
       }
+      const details = await getTmdbDetails(env.TMDB_API_KEY, search.id, row.Type);
+      if (!details) {
+        await env.DB.prepare("UPDATE Items SET TmdbId=?, Name=? WHERE Id=?").bind(search.id, search.title || row.Name, row.Id).run();
+        continue;
+      }
+      const mediaInfo = JSON.stringify({tmdb:{
+        id:details.id, title:details.title, overview:details.overview, tagline:details.tagline,
+        genres:details.genres, people:details.people, studios:details.studios, voteAverage:details.voteAverage,
+        releaseDate:details.releaseDate, posterPath:details.posterPath, backdropPath:details.backdropPath
+      }});
+      await env.DB.prepare("UPDATE Items SET TmdbId=?, PrimaryImageFileId=COALESCE(PrimaryImageFileId,?), BackdropImageFileId=COALESCE(BackdropImageFileId,?), Overview=COALESCE(Overview,?), Name=?, MediaInfo=? WHERE Id=?")
+        .bind(search.id, details.posterPath, details.backdropPath, details.overview, details.title || row.Name, mediaInfo, row.Id).run();
     }
-  } catch (err) {
-    console.error("Error auto-fetching TMDB metadata:", err);
+  } catch (error) {
+    console.error("[sync] TMDB enrichment failed:", error);
   }
-
-  return { success: failures.length === 0, libraries: summary, totalIndexed: summary.reduce((n, item) => n + item.indexed, 0) };
+  if (failures.length) throw new Error(`Sincronização incompleta: ${failures.join(" | ")}`);
+  return {success:true, libraries:summary, totalIndexed:summary.reduce((n,x)=>n+x.indexed,0)};
 }
