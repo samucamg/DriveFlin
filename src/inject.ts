@@ -5,11 +5,14 @@
 // Ordem de escolha: preferência do aparelho (localStorage) > padrão do servidor (/setup).
 
 export const THEMES = [
-  { id: "padrao", name: "Jellyfin original", desc: "Interface original do Jellyfin, sem tema externo", swatch: "#00a4dc" },
+  { id: "orbita", name: "Órbita", desc: "Azul-noite e ciano (padrão DriveFlin)", swatch: "linear-gradient(135deg,#00d2ff,#7c3aed)" },
+  { id: "projetor", name: "Projetor", desc: "Âmbar quente de sala de cinema", swatch: "linear-gradient(135deg,#ffb45a,#c2410c)" },
+  { id: "aurora", name: "Aurora OLED", desc: "Preto puro e verde-aurora", swatch: "linear-gradient(135deg,#34e0a1,#1bc4c9)" },
+  { id: "padrao", name: "Jellyfin original", desc: "Sem tema do DriveFlin", swatch: "#00a4dc" },
 ] as const;
 
 export type ThemeId = (typeof THEMES)[number]["id"];
-export const DEFAULT_THEME: ThemeId = "padrao";
+export const DEFAULT_THEME: ThemeId = "orbita";
 
 export function isThemeId(v: unknown): v is ThemeId {
   return typeof v === "string" && THEMES.some((t) => t.id === v);
@@ -20,7 +23,7 @@ export function buildInjectScript(serverDefault: string): string {
   // JSON.stringify + troca de "<" impede fechar o <script> com dados.
   const themesJson = JSON.stringify(THEMES.map((t) => ({ id: t.id, name: t.name, desc: t.desc, swatch: t.swatch }))).replace(/</g, "\\u003c");
   return `
-<link rel="stylesheet" href="/assets/themes/driveflin-themes.css?v=17">
+<link rel="stylesheet" href="/assets/themes/driveflin-themes.css?v=7">
 <link rel="icon" type="image/svg+xml" href="/assets/brand/favicon.svg">
 <link rel="apple-touch-icon" href="/assets/brand/touchicon.png">
 <script>
@@ -30,8 +33,9 @@ export function buildInjectScript(serverDefault: string): string {
   var SERVER_DEFAULT = ${JSON.stringify(def)};
   function valid(id) { for (var i = 0; i < THEMES.length; i++) if (THEMES[i].id === id) return true; return false; }
   function current() {
-    // Restauração do Jellyfin original: ignora preferências antigas de tema salvas no aparelho.
-    return SERVER_DEFAULT;
+    var saved = null;
+    try { saved = localStorage.getItem(KEY); } catch (e) {}
+    return valid(saved) ? saved : SERVER_DEFAULT;
   }
   function apply(id) { document.documentElement.setAttribute('data-df-theme', id); }
   apply(current());
@@ -137,8 +141,6 @@ export function buildInjectScript(serverDefault: string): string {
   }
 
   function addButton() {
-    // Tema Abyss é global e único; não exibir seletor de temas por dispositivo.
-    return;
     var target = findContainer();
     if (!target) return;
     var btn = document.getElementById('dfThemeButton');
@@ -177,7 +179,8 @@ export function buildInjectScript(serverDefault: string): string {
     setTimeout(function () { pending = false; addButton(); }, 250);
   }
   function start() {
-    // Não injeta seletor visual: mantém a interface nativa do Jellyfin.
+    addButton();
+    new MutationObserver(schedule).observe(document.body, { childList: true, subtree: true });
   }
   if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
 })();
@@ -255,117 +258,6 @@ window.addEventListener('load', function () {
   applyWtvBrand();
   if (document.body) new MutationObserver(applyWtvBrand).observe(document.body, {childList:true,subtree:true});
   window.addEventListener('load', applyWtvBrand);
-})();
-
-
-(function () {
-  // WTV+ Cinematic Backdrop: Ken Burns image first, then a silent TMDB/YouTube trailer.
-  if (window.__wtvCinematicBackdropInstalled) return;
-  window.__wtvCinematicBackdropInstalled = true;
-
-  var currentKey = "";
-  var timer = 0;
-  var style = document.createElement("style");
-  style.textContent = [
-    "@keyframes wtvKenBurns { from { transform: scale(1.015); } to { transform: scale(1.12) translate3d(-1.2%, -1%, 0); } }",
-    ".wtv-cinema-host { position: relative !important; overflow: hidden !important; }",
-    ".wtv-cinema-host .wtv-cinema-image { animation: wtvKenBurns 8s ease-in-out forwards !important; transform-origin: center center !important; }",
-    ".wtv-cinema-video { position:absolute; inset:0; width:100%; height:100%; border:0; opacity:0; pointer-events:none; z-index:1; transition:opacity 1.1s ease; background:#000; }",
-    ".wtv-cinema-video.is-visible { opacity:1; }",
-    ".wtv-cinema-shade { position:absolute; inset:0; z-index:2; pointer-events:none; background:linear-gradient(90deg,rgba(0,0,0,.55),transparent 70%),linear-gradient(0deg,rgba(0,0,0,.3),transparent 45%); }",
-    "@media (prefers-reduced-motion: reduce) { .wtv-cinema-host .wtv-cinema-image { animation:none !important; } }"
-  ].join("");
-  (document.head || document.documentElement).appendChild(style);
-
-  function getHost() {
-    return document.querySelector(".detailPagePrimaryContainer") ||
-      document.querySelector(".detailPageWrapper") ||
-      document.querySelector(".detailPageContent");
-  }
-
-  function getBackdrop(host) {
-    if (!host) return null;
-    return host.querySelector(".backdropImage") ||
-      host.querySelector(".backdropImageContainer img") ||
-      host.querySelector(".detailImageContainer img") ||
-      host.querySelector("img[alt*='backdrop' i]");
-  }
-
-  function clearTrailer() {
-    if (timer) { clearTimeout(timer); timer = 0; }
-    var old = document.querySelector(".wtv-cinema-video");
-    if (old) old.remove();
-    var shade = document.querySelector(".wtv-cinema-shade");
-    if (shade) shade.remove();
-    currentKey = "";
-  }
-
-  function showTrailer(key) {
-    if (!key || key === currentKey) return;
-    clearTrailer();
-    currentKey = key;
-    var host = getHost();
-    if (!host) return;
-    host.classList.add("wtv-cinema-host");
-    var backdrop = getBackdrop(host);
-    if (backdrop) {
-      backdrop.classList.add("wtv-cinema-image");
-      backdrop.style.willChange = "transform";
-    }
-    timer = setTimeout(function () {
-      if (!host.isConnected || currentKey !== key) return;
-      var frame = document.createElement("iframe");
-      frame.className = "wtv-cinema-video";
-      frame.title = "Trailer sem áudio";
-      frame.allow = "autoplay; encrypted-media; picture-in-picture";
-      frame.referrerPolicy = "strict-origin-when-cross-origin";
-      frame.src = "https://www.youtube-nocookie.com/embed/" + encodeURIComponent(key) +
-        "?autoplay=1&mute=1&controls=0&rel=0&playsinline=1&loop=1&playlist=" +
-        encodeURIComponent(key) + "&modestbranding=1";
-      var shade = document.createElement("div");
-      shade.className = "wtv-cinema-shade";
-      host.appendChild(frame);
-      host.appendChild(shade);
-      requestAnimationFrame(function () { frame.classList.add("is-visible"); });
-    }, 8000);
-  }
-
-  // Intercepta apenas respostas ThemeMedia; a chave TMDB permanece protegida no Worker.
-  var originalFetch = window.fetch;
-  window.fetch = function () {
-    var args = arguments;
-    return originalFetch.apply(this, args).then(function (response) {
-      try {
-        var requestUrl = typeof args[0] === "string" ? args[0] : (args[0] && args[0].url) || "";
-        if (/\/Items\/[^/?]+\/ThemeMedia/i.test(requestUrl)) {
-          response.clone().json().then(function (data) {
-            var key = data && data.WtvTrailer && data.WtvTrailer.key;
-            if (key) showTrailer(String(key));
-            else clearTrailer();
-          }).catch(function () {});
-        }
-      } catch (e) {}
-      return response;
-    });
-  };
-
-  // Reinicia o efeito quando o Jellyfin troca o painel de detalhes.
-  var observer = new MutationObserver(function () {
-    var host = getHost();
-    if (!host) {
-      clearTrailer();
-      return;
-    }
-    var backdrop = getBackdrop(host);
-    if (backdrop && !backdrop.classList.contains("wtv-cinema-image")) {
-      backdrop.classList.add("wtv-cinema-image");
-      backdrop.style.willChange = "transform";
-    }
-  });
-  if (document.body) observer.observe(document.body, { childList: true, subtree: true });
-  else document.addEventListener("DOMContentLoaded", function () {
-    if (document.body) observer.observe(document.body, { childList: true, subtree: true });
-  });
 })();
 
 </script>
