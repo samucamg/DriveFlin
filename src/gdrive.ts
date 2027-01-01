@@ -100,7 +100,7 @@ export class GoogleDrive {
 
     do {
       let url = urlBase;
-      if (pageToken) url += "&pageToken=" + pageToken;
+      if (pageToken) url += "&pageToken=" + encodeURIComponent(pageToken);
       
       let res = await fetch(url, {
         headers: { Authorization: "Bearer " + token }

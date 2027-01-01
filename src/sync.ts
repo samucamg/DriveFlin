@@ -2,99 +2,125 @@ import { GoogleDrive } from './gdrive';
 import { Cipher } from '@fyears/rclone-crypt';
 import { toValidUuid } from './index';
 
-// Sync a single series folder directly into the DB (no self-fetch needed)
+// Walk every nested folder in a series; pagination is handled by GoogleDrive.listFolder.
 async function syncSeriesFolder(env: any, gdrive: any, rc: any, libraryId: string, seriesId: string, seriesFolderId: string, seenIds: string[]) {
-  const seasonList: any = await gdrive.listFolder(seriesFolderId);
-  for (const seasonItem of (seasonList.files || [])) {
-    if ((seasonItem.shortcutDetails?.targetMimeType || seasonItem.mimeType) === 'application/vnd.google-apps.folder') {
-      let seasonName = seasonItem.name;
-      try { seasonName = await rc.decryptFileName(seasonItem.name); } catch(e) {}
-      const sMatch = seasonName.match(/S(\d+)|Season\s*(\d+)|Temporada\s*(\d+)/i);
-      const seasonNumber = sMatch ? parseInt(sMatch[1] || sMatch[2] || sMatch[3]) : 1;
-      const seasonId = `season_${(seasonItem.shortcutDetails?.targetId || seasonItem.id)}`;
-      seenIds.push(seasonId);
-
-      await env.DB.prepare(`
-        INSERT INTO Items (Id, ParentId, LibraryId, Type, Name, IndexNumber, FolderId, Uuid)
-        VALUES (?, ?, ?, 'Season', ?, ?, ?, ?)
-        ON CONFLICT(Id) DO UPDATE SET Name = CASE WHEN Items.TmdbId IS NULL THEN excluded.Name ELSE Items.Name END, IndexNumber = excluded.IndexNumber, FolderId = excluded.FolderId, Uuid = excluded.Uuid
-      `).bind(seasonId, seriesId, libraryId, seasonName, seasonNumber, (seasonItem.shortcutDetails?.targetId || seasonItem.id), toValidUuid(seasonId)).run();
-
-      const epList: any = await gdrive.listFolder((seasonItem.shortcutDetails?.targetId || seasonItem.id));
-      for (const ep of (epList.files || [])) {
-        if ((ep.shortcutDetails?.targetMimeType || ep.mimeType) === 'application/vnd.google-apps.folder') continue;
-        let epName = ep.name;
-        try { epName = await rc.decryptFileName(ep.name); } catch(e) {}
-        if (!epName.match(/\.(mp4|mkv|avi|webm|m4v|mov|wmv)$/i)) continue;
-        const rowEpId = `ep_${(ep.shortcutDetails?.targetId || ep.id)}`;
-        seenIds.push(rowEpId);
-        
-        const epMatch = epName.match(/(?:[Ss]\d+)?\s*[Ee](\d+)|\b\d+x(\d+)\b|\bEp[._\s]*(\d+)\b|(?:^|\D)(\d{1,3})\s*\./i);
-        const epNumber = epMatch ? parseInt(epMatch[1] || epMatch[2] || epMatch[3] || epMatch[4]) : 1;
-        await env.DB.prepare(`
-          INSERT INTO Items (Id, ParentId, LibraryId, Type, Name, IndexNumber, ParentIndexNumber, FileId, EncryptedName, Size, Uuid)
-          VALUES (?, ?, ?, 'Episode', ?, ?, ?, ?, ?, ?, ?)
-          ON CONFLICT(Id) DO UPDATE SET Name = CASE WHEN Items.TmdbId IS NULL THEN excluded.Name ELSE Items.Name END, IndexNumber = excluded.IndexNumber, ParentIndexNumber = excluded.ParentIndexNumber, FileId = excluded.FileId, EncryptedName = excluded.EncryptedName, Size = excluded.Size, Uuid = excluded.Uuid
-        `).bind(rowEpId, seasonId, libraryId, epName, epNumber, seasonNumber, (ep.shortcutDetails?.targetId || ep.id), ep.name, ep.size || 0, toValidUuid(rowEpId)).run();
+  const rootSeasonId = `season_${seriesFolderId}_s1`;
+  const queue: Array<{id:string; seasonId:string; seasonNumber:number}> = [{id:seriesFolderId, seasonId:rootSeasonId, seasonNumber:1}];
+  const visited = new Set<string>();
+  let pending: any[] = [];
+  let queueIndex = 0;
+  while (queueIndex < queue.length) {
+    const current = queue[queueIndex++];
+    if (visited.has(current.id)) continue;
+    visited.add(current.id);
+    const listing: any = await gdrive.listFolder(current.id);
+    for (const item of (listing.files || [])) {
+      const fileId = item.shortcutDetails?.targetId || item.id;
+      const mime = item.shortcutDetails?.targetMimeType || item.mimeType;
+      let name = item.name;
+      try { name = await rc.decryptFileName(item.name); } catch (e) {}
+      if (mime === "application/vnd.google-apps.folder") {
+        const match = name.match(/(?:^|[^a-z])(?:S|Season\s*|Temporada\s*)(\d+)/i);
+        const seasonNumber = match ? parseInt(match[1], 10) : current.seasonNumber;
+        const seasonId = match ? `season_${fileId}` : current.seasonId;
+        if (match) {
+          seenIds.push(seasonId);
+          pending.push(env.DB.prepare("INSERT INTO Items (Id, ParentId, LibraryId, Type, Name, IndexNumber, FolderId, Uuid) VALUES (?, ?, ?, 'Season', ?, ?, ?, ?) ON CONFLICT(Id) DO UPDATE SET Name=CASE WHEN Items.TmdbId IS NULL THEN excluded.Name ELSE Items.Name END, IndexNumber=excluded.IndexNumber, FolderId=excluded.FolderId, Uuid=excluded.Uuid").bind(seasonId, seriesId, libraryId, name, seasonNumber, fileId, toValidUuid(seasonId)));
+        }
+        queue.push({id:fileId, seasonId, seasonNumber});
+        continue;
       }
-    } else {
-      // File at series root level (no season folder) — treat as S01
-      let epName = seasonItem.name;
-      try { epName = await rc.decryptFileName(seasonItem.name); } catch(e) {}
-      if (!epName.match(/\.(mp4|mkv|avi|webm|m4v|mov|wmv)$/i)) continue;
-
-      const defaultSeasonId = `season_${seriesFolderId}_s1`;
-      seenIds.push(defaultSeasonId);
-      
-      await env.DB.prepare(`
-        INSERT INTO Items (Id, ParentId, LibraryId, Type, Name, IndexNumber, FolderId, Uuid)
-        VALUES (?, ?, ?, 'Season', 'Season 1', 1, ?, ?)
-        ON CONFLICT(Id) DO UPDATE SET Name = CASE WHEN Items.TmdbId IS NULL THEN excluded.Name ELSE Items.Name END, IndexNumber = excluded.IndexNumber, FolderId = excluded.FolderId, Uuid = excluded.Uuid
-      `).bind(defaultSeasonId, seriesId, libraryId, seriesFolderId, toValidUuid(defaultSeasonId)).run();
-
-      const rowEpId = `ep_${(seasonItem.shortcutDetails?.targetId || seasonItem.id)}`;
-      seenIds.push(rowEpId);
-      
-      const epMatch = epName.match(/(?:[Ss]\d+)?\s*[Ee](\d+)|\b\d+x(\d+)\b|\bEp[._\s]*(\d+)\b|(?:^|\D)(\d{1,3})\s*\./i);
-      const epNumber = epMatch ? parseInt(epMatch[1] || epMatch[2] || epMatch[3] || epMatch[4]) : 1;
-      await env.DB.prepare(`
-        INSERT INTO Items (Id, ParentId, LibraryId, Type, Name, IndexNumber, ParentIndexNumber, FileId, EncryptedName, Size, Uuid)
-        VALUES (?, ?, ?, 'Episode', ?, ?, 1, ?, ?, ?, ?)
-        ON CONFLICT(Id) DO UPDATE SET Name = CASE WHEN Items.TmdbId IS NULL THEN excluded.Name ELSE Items.Name END, IndexNumber = excluded.IndexNumber, FileId = excluded.FileId, EncryptedName = excluded.EncryptedName, Size = excluded.Size, Uuid = excluded.Uuid
-      `).bind(rowEpId, defaultSeasonId, libraryId, epName, epNumber, (seasonItem.shortcutDetails?.targetId || seasonItem.id), seasonItem.name, seasonItem.size || 0, toValidUuid(rowEpId)).run();
+      if (!/\.(mp4|mkv|avi|webm|m4v|mov|wmv)$/i.test(name)) continue;
+      if (current.seasonId === rootSeasonId) {
+        seenIds.push(rootSeasonId);
+        pending.push(env.DB.prepare("INSERT INTO Items (Id, ParentId, LibraryId, Type, Name, IndexNumber, FolderId, Uuid) VALUES (?, ?, ?, 'Season', 'Season 1', 1, ?, ?) ON CONFLICT(Id) DO UPDATE SET FolderId=excluded.FolderId, Uuid=excluded.Uuid").bind(rootSeasonId, seriesId, libraryId, seriesFolderId, toValidUuid(rootSeasonId)));
+      }
+      const rowId = `ep_${fileId}`;
+      seenIds.push(rowId);
+      const ep = name.match(/(?:[Ss]\d+)?\s*[Ee](\d+)|\b\d+x(\d+)\b|\bEp[._\s]*(\d+)\b|(?:^|\D)(\d{1,3})\s*\./i);
+      const epNumber = ep ? parseInt(ep[1] || ep[2] || ep[3] || ep[4], 10) : 1;
+      pending.push(env.DB.prepare("INSERT INTO Items (Id, ParentId, LibraryId, Type, Name, IndexNumber, ParentIndexNumber, FileId, EncryptedName, Size, Uuid) VALUES (?, ?, ?, 'Episode', ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(Id) DO UPDATE SET Name=CASE WHEN Items.TmdbId IS NULL THEN excluded.Name ELSE Items.Name END, IndexNumber=excluded.IndexNumber, ParentIndexNumber=excluded.ParentIndexNumber, FileId=excluded.FileId, EncryptedName=excluded.EncryptedName, Size=excluded.Size, Uuid=excluded.Uuid").bind(rowId, current.seasonId, libraryId, name, epNumber, current.seasonNumber, fileId, item.name, item.size || 0, toValidUuid(rowId)));
+      if (pending.length >= 50) { await env.DB.batch(pending); pending = []; }
     }
   }
+  if (pending.length) await env.DB.batch(pending);
 }
 
-// Sync a single movie folder directly into the DB (with recursion)
-async function syncMovieFolder(env: any, gdrive: any, rc: any, libraryId: string, folderId: string, seenIds: string[], depth: number = 0, pending: any[] = []) {
-  if (depth > 3) return;
-  const list: any = await gdrive.listFolder(folderId);
-  for (const item of (list.files || [])) {
-    try {
-      if ((item.shortcutDetails?.targetMimeType || item.mimeType) === 'application/vnd.google-apps.folder') {
-        await syncMovieFolder(env, gdrive, rc, libraryId, (item.shortcutDetails?.targetId || item.id), seenIds, depth + 1, pending);
-      } else {
-        let name = item.name;
-        try { name = await rc.decryptFileName(item.name); } catch(e) {}
-        if (!name.match(/\.(mp4|mkv|avi|webm|m4v|mov|wmv)$/i)) continue;
-        const fileId = item.shortcutDetails?.targetId || item.id;
-        const rowId = `movie_${fileId}`;
-        seenIds.push(rowId);
-        pending.push(env.DB.prepare(`
-          INSERT INTO Items (Id, ParentId, LibraryId, Type, Name, FileId, EncryptedName, Size, Uuid)
-          VALUES (?, ?, ?, 'Movie', ?, ?, ?, ?, ?)
-          ON CONFLICT(Id) DO UPDATE SET Name = CASE WHEN Items.TmdbId IS NULL THEN excluded.Name ELSE Items.Name END, Size = excluded.Size, FileId = excluded.FileId, EncryptedName = excluded.EncryptedName, Uuid = excluded.Uuid
-        `).bind(rowId, libraryId, libraryId, name, fileId, item.name, item.size || 0, toValidUuid(rowId)));
-        if (pending.length >= 50) {
-          await env.DB.batch(pending.splice(0, pending.length));
-        }
+// Iterative traversal without a depth cap; visited IDs prevent circular shortcuts.
+async function syncAllFilesInTree(env: any, gdrive: any, rc: any, libraryId: string, rootFolderId: string, seenIds: string[], kind: "Movie" | "Audio") {
+  const queue = [rootFolderId];
+  const visited = new Set<string>();
+  let pending: any[] = [];
+  const extensions = kind === "Movie" ? /\.(mp4|mkv|avi|webm|m4v|mov|wmv)$/i : /\.(mp3|flac|m4a|ogg|wav|aac)$/i;
+  const prefix = kind === "Movie" ? "movie_" : "audio_";
+  let queueIndex = 0;
+  while (queueIndex < queue.length) {
+    const folderId = queue[queueIndex++];
+    if (visited.has(folderId)) continue;
+    visited.add(folderId);
+    const listing: any = await gdrive.listFolder(folderId);
+    for (const item of (listing.files || [])) {
+      const fileId = item.shortcutDetails?.targetId || item.id;
+      const mime = item.shortcutDetails?.targetMimeType || item.mimeType;
+      if (mime === "application/vnd.google-apps.folder") {
+        if (!visited.has(fileId)) queue.push(fileId);
+        continue;
       }
-    } catch (err) {
-      console.error(`Error syncing movie item:`, err);
+      let name = item.name;
+      try { name = await rc.decryptFileName(item.name); } catch (e) {}
+      if (!extensions.test(name)) continue;
+      const rowId = prefix + fileId;
+      seenIds.push(rowId);
+      pending.push(env.DB.prepare("INSERT INTO Items (Id, ParentId, LibraryId, Type, Name, FileId, EncryptedName, Size, Uuid) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(Id) DO UPDATE SET Name=CASE WHEN Items.TmdbId IS NULL THEN excluded.Name ELSE Items.Name END, Size=excluded.Size, FileId=excluded.FileId, EncryptedName=excluded.EncryptedName, Uuid=excluded.Uuid").bind(rowId, libraryId, libraryId, kind, name, fileId, item.name, item.size || 0, toValidUuid(rowId)));
+      if (pending.length >= 50) { await env.DB.batch(pending); pending = []; }
     }
   }
-  if (depth === 0 && pending.length) await env.DB.batch(pending.splice(0, pending.length));
+  if (pending.length) await env.DB.batch(pending);
+}
+
+// Discover series folders even when libraries contain arbitrary grouping folders (A-Z, genre, etc.).
+async function syncTvLibrary(env: any, gdrive: any, rc: any, libraryId: string, rootFolderId: string, seenIds: string[]) {
+  const queue = [rootFolderId];
+  const visited = new Set<string>();
+  let queueIndex = 0;
+  while (queueIndex < queue.length) {
+    const folderId = queue[queueIndex++];
+    if (visited.has(folderId)) continue;
+    visited.add(folderId);
+    const listing: any = await gdrive.listFolder(folderId);
+    const files = listing.files || [];
+    const folders = files.filter((item: any) => (item.shortcutDetails?.targetMimeType || item.mimeType) === "application/vnd.google-apps.folder");
+    let directVideos = false;
+    for (const item of files) {
+      const mime = item.shortcutDetails?.targetMimeType || item.mimeType || "";
+      if (mime === "application/vnd.google-apps.folder") continue;
+      let candidateName = item.name || "";
+      try { candidateName = await rc.decryptFileName(candidateName); } catch (e) {}
+      if (mime.startsWith("video/") || /\.(mp4|mkv|avi|webm|m4v|mov|wmv)$/i.test(candidateName)) { directVideos = true; break; }
+    }
+    let hasSeasonFolder = false;
+    for (const item of folders) {
+      let candidateName = item.name || "";
+      try { candidateName = await rc.decryptFileName(candidateName); } catch (e) {}
+      if (/^(?:S\d+|Season|Temporada)/i.test(candidateName)) { hasSeasonFolder = true; break; }
+    }
+    const isSeries = folderId !== rootFolderId && (directVideos || hasSeasonFolder);
+
+    if (isSeries) {
+      const folderMeta = await gdrive.getFile(folderId);
+      let seriesName = folderMeta?.name || folderId;
+      try { seriesName = await rc.decryptFileName(seriesName); } catch (e) {}
+      const seriesId = `series_${folderId}`;
+      seenIds.push(seriesId);
+      await env.DB.prepare("INSERT INTO Items (Id, ParentId, LibraryId, Type, Name, FolderId, Uuid) VALUES (?, ?, ?, 'Series', ?, ?, ?) ON CONFLICT(Id) DO UPDATE SET Name=CASE WHEN Items.TmdbId IS NULL THEN excluded.Name ELSE Items.Name END, FolderId=excluded.FolderId, Uuid=excluded.Uuid").bind(seriesId, libraryId, libraryId, seriesName, folderId, toValidUuid(seriesId)).run();
+      await syncSeriesFolder(env, gdrive, rc, libraryId, seriesId, folderId, seenIds);
+      continue;
+    }
+    for (const child of folders) {
+      const childId = child.shortcutDetails?.targetId || child.id;
+      if (!visited.has(childId)) queue.push(childId);
+    }
+  }
 }
 
 export async function runSync(env: any) {
@@ -122,51 +148,16 @@ export async function runSync(env: any) {
 
       const topList: any = await gdrive.listFolder(libraryFolderId);
       if (!topList || !topList.files) continue;
-
       const seenIds: string[] = [];
 
       if (isTvLib) {
-        for (const seriesFolder of topList.files) {
-          if ((seriesFolder.shortcutDetails?.targetMimeType || seriesFolder.mimeType) !== 'application/vnd.google-apps.folder') continue;
-          let seriesName = seriesFolder.name;
-          try { seriesName = await rc.decryptFileName(seriesFolder.name); } catch(e) {}
-          if (/^S\d+/i.test(seriesName) || /^Season/i.test(seriesName) || /^Temporada/i.test(seriesName)) continue;
-
-          const seriesId = `series_${(seriesFolder.shortcutDetails?.targetId || seriesFolder.id)}`;
-          seenIds.push(seriesId);
-          
-          await env.DB.prepare(`
-            INSERT INTO Items (Id, ParentId, LibraryId, Type, Name, FolderId, Uuid)
-            VALUES (?, ?, ?, 'Series', ?, ?, ?)
-            ON CONFLICT(Id) DO UPDATE SET Name = CASE WHEN Items.TmdbId IS NULL THEN excluded.Name ELSE Items.Name END, FolderId = excluded.FolderId, Uuid = excluded.Uuid
-          `).bind(seriesId, libraryId, libraryId, seriesName, (seriesFolder.shortcutDetails?.targetId || seriesFolder.id), toValidUuid(seriesId)).run();
-
-          await syncSeriesFolder(env, gdrive, rc, libraryId, seriesId, (seriesFolder.shortcutDetails?.targetId || seriesFolder.id), seenIds).catch(err => {
-            console.error(`Error syncing series ${seriesName}:`, err);
-          });
-        }
+        await syncTvLibrary(env, gdrive, rc, libraryId, libraryFolderId, seenIds);
       } else if (isMovieLib) {
-        await syncMovieFolder(env, gdrive, rc, libraryId, libraryFolderId, seenIds);
+        await syncAllFilesInTree(env, gdrive, rc, libraryId, libraryFolderId, seenIds, "Movie");
       } else if (isMusicLib) {
-        for (const item of topList.files) {
-          try {
-            let name = item.name;
-            try { name = await rc.decryptFileName(item.name); } catch(e) {}
-            if (!name.match(/\.(mp3|flac|m4a|ogg|wav|aac)$/i)) continue;
-            const rowId = `audio_${(item.shortcutDetails?.targetId || item.id)}`;
-            seenIds.push(rowId);
-            
-            await env.DB.prepare(`
-              INSERT INTO Items (Id, ParentId, LibraryId, Type, Name, FileId, EncryptedName, Size, Uuid)
-              VALUES (?, ?, ?, 'Audio', ?, ?, ?, ?, ?)
-              ON CONFLICT(Id) DO UPDATE SET Name = CASE WHEN Items.TmdbId IS NULL THEN excluded.Name ELSE Items.Name END, Size = excluded.Size, FileId = excluded.FileId, EncryptedName = excluded.EncryptedName, Uuid = excluded.Uuid
-            `).bind(rowId, libraryId, libraryId, name, (item.shortcutDetails?.targetId || item.id), item.name, item.size || 0, toValidUuid(rowId)).run();
-          } catch (err) {
-            console.error(`Error syncing audio item:`, err);
-          }
-        }
+        await syncAllFilesInTree(env, gdrive, rc, libraryId, libraryFolderId, seenIds, "Audio");
       }
-      
+
       // Cleanup items that are no longer in this library
       if (seenIds.length > 0) {
         const placeholders = seenIds.map(() => '?').join(',');
