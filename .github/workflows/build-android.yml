@@ -1,0 +1,50 @@
+name: Build WTV+ Android apps
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "android-app/**"
+      - ".github/workflows/build-android.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: wtvplus-android-release
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Build Android TV and mobile APKs
+        working-directory: android-app
+        run: gradle :app:assembleTvDebug :app:assembleMobileDebug
+      - name: Prepare APK files
+        run: |
+          mkdir -p release-apks
+          cp android-app/app/build/outputs/apk/tv/debug/app-tv-debug.apk release-apks/WTV_PLUS_TV.apk
+          cp android-app/app/build/outputs/apk/mobile/debug/app-mobile-debug.apk release-apks/WTV_PLUS_CELULAR.apk
+      - name: Publish APKs on GitHub Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: wtvplus-v1.0.0-build${{ github.run_number }}
+          name: WTV+ Android — build ${{ github.run_number }}
+          make_latest: true
+          files: |
+            release-apks/WTV_PLUS_TV.apk
+            release-apks/WTV_PLUS_CELULAR.apk
+          fail_on_unmatched_files: true
