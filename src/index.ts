@@ -671,6 +671,8 @@ app.get("/setup", async (c) => {
       <input type="text" name="folderId" placeholder="Google Drive Folder ID" aria-label="Google Drive Folder ID" required />
       <button type="submit">Add Library</button>
     </form>
+    <h2>IPTV</h2>
+    <p class="muted"><a href="/setup/iptv">Adicionar e gerenciar listas M3U/M3U8 →</a></p>
     <h2>Extensões</h2>
     <p class="muted"><a href="/setup/plugins">Abrir Gerenciador de Plugins →</a></p>
     <h2>Sync</h2>
