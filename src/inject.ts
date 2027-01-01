@@ -260,8 +260,8 @@ window.addEventListener('load', function () {
 })();
 
 (function () {
-  var TV_APK = '/downloads/wtv-tv.apk';
-  var MOBILE_APK = '/downloads/wtv-mobile.apk';
+  var TV_APK = 'https://github.com/wellington2050junior-dot/DriveFlin/releases/download/wtvplus-v1.0.0-build7/WTV_PLUS_TV.apk';
+  var MOBILE_APK = 'https://github.com/wellington2050junior-dot/DriveFlin/releases/download/wtvplus-v1.0.0-build7/WTV_PLUS_CELULAR.apk';
   function addWtvDownloads() {
     var login = document.querySelector('#loginPage');
     if (!login) return;
@@ -276,8 +276,8 @@ window.addEventListener('load', function () {
       '<div style="font-weight:700;font-size:18px;color:#f5f5f5;margin-bottom:5px">APLICATIVOS WTV+</div>' +
       '<div style="font-size:13px;opacity:.82;margin-bottom:14px">Escolha seu dispositivo</div>' +
       '<div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center">' +
-      '<a data-wtv-download="tv" href="' + TV_APK + '" download="WTV_PLUS_TV.apk" rel="noopener" style="box-sizing:border-box;display:block;flex:1 1 155px;padding:14px 10px;border-radius:10px;border:1px solid #777;background:#292929;color:#fff;font-weight:700;text-decoration:none">📺 BAIXAR PARA TV</a>' +
-      '<a data-wtv-download="mobile" href="' + MOBILE_APK + '" download="WTV_PLUS_CELULAR.apk" rel="noopener" style="box-sizing:border-box;display:block;flex:1 1 155px;padding:14px 10px;border-radius:10px;border:1px solid #777;background:#292929;color:#fff;font-weight:700;text-decoration:none">📱 BAIXAR PARA CELULAR</a>' +
+      '<a data-wtv-download="tv" href="' + TV_APK + '" rel="noopener" style="box-sizing:border-box;display:block;flex:1 1 155px;padding:14px 10px;border-radius:10px;border:1px solid #777;background:#292929;color:#fff;font-weight:700;text-decoration:none">📺 BAIXAR PARA TV</a>' +
+      '<a data-wtv-download="mobile" href="' + MOBILE_APK + '" rel="noopener" style="box-sizing:border-box;display:block;flex:1 1 155px;padding:14px 10px;border-radius:10px;border:1px solid #777;background:#292929;color:#fff;font-weight:700;text-decoration:none">📱 BAIXAR PARA CELULAR</a>' +
       '</div><div data-wtv-status role="status" aria-live="polite" style="display:none;margin-top:14px;padding:12px;border:1px solid rgba(255,255,255,.18);border-radius:10px;background:#202020;text-align:left">' +
       '<div data-wtv-status-title style="font-size:13px;font-weight:700;color:#fff">Preparando download…</div>' +
       '<div style="height:6px;background:#444;border-radius:8px;overflow:hidden;margin-top:10px"><div data-wtv-progress style="height:100%;width:35%;background:#f5f5f7;border-radius:8px;animation:wtvDownloadPulse 1.1s ease-in-out infinite alternate"></div></div>' +
