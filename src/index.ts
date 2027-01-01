@@ -1367,9 +1367,28 @@ const handleNewUser = async (c: any) => {
   const userPolicy = {
     ...defaultPolicy,
     ...requestedPolicy,
+    // Padrão para TODAS as contas novas conforme as opções marcadas nas telas:
+    // permissões de reprodução, TV ao vivo, controle remoto, coleções,
+    // legendas, exclusão de mídia e SyncPlay habilitadas.
+    // Administração, download e conta desativada permanecem desabilitados.
+    // Ocultar da tela de login vem marcado, mas pode ser desmarcado no cadastro.
     IsAdministrator: false,
-    IsDisabled: !!requestedPolicy.IsDisabled,
-    IsHidden: !!requestedPolicy.IsHidden,
+    IsDisabled: requestedPolicy.IsDisabled === true,
+    IsHidden: requestedPolicy.IsHidden === undefined ? true : !!requestedPolicy.IsHidden,
+    EnableCollectionManagement: requestedPolicy.EnableCollectionManagement === undefined ? true : !!requestedPolicy.EnableCollectionManagement,
+    EnableSubtitleManagement: requestedPolicy.EnableSubtitleManagement === undefined ? true : !!requestedPolicy.EnableSubtitleManagement,
+    EnableLyricManagement: requestedPolicy.EnableLyricManagement === undefined ? true : !!requestedPolicy.EnableLyricManagement,
+    EnableLiveTvAccess: requestedPolicy.EnableLiveTvAccess === undefined ? true : !!requestedPolicy.EnableLiveTvAccess,
+    EnableLiveTvManagement: requestedPolicy.EnableLiveTvManagement === undefined ? true : !!requestedPolicy.EnableLiveTvManagement,
+    EnableMediaPlayback: requestedPolicy.EnableMediaPlayback === undefined ? true : !!requestedPolicy.EnableMediaPlayback,
+    EnableAudioPlaybackTranscoding: requestedPolicy.EnableAudioPlaybackTranscoding === undefined ? true : !!requestedPolicy.EnableAudioPlaybackTranscoding,
+    EnableVideoPlaybackTranscoding: requestedPolicy.EnableVideoPlaybackTranscoding === undefined ? true : !!requestedPolicy.EnableVideoPlaybackTranscoding,
+    EnablePlaybackRemuxing: requestedPolicy.EnablePlaybackRemuxing === undefined ? true : !!requestedPolicy.EnablePlaybackRemuxing,
+    EnableContentDeletion: requestedPolicy.EnableContentDeletion === undefined ? true : !!requestedPolicy.EnableContentDeletion,
+    EnableRemoteControlOfOtherUsers: requestedPolicy.EnableRemoteControlOfOtherUsers === undefined ? true : !!requestedPolicy.EnableRemoteControlOfOtherUsers,
+    EnableSharedDeviceControl: requestedPolicy.EnableSharedDeviceControl === undefined ? true : !!requestedPolicy.EnableSharedDeviceControl,
+    EnableContentDownloading: requestedPolicy.EnableContentDownloading === undefined ? false : !!requestedPolicy.EnableContentDownloading,
+    SyncPlayAccess: requestedPolicy.SyncPlayAccess === undefined ? "CreateAndJoinGroups" : requestedPolicy.SyncPlayAccess,
     EnableAllFolders: requestedPolicy.EnableAllFolders !== false,
     EnabledFolders: Array.isArray(requestedPolicy.EnabledFolders) ? requestedPolicy.EnabledFolders : [],
   };
