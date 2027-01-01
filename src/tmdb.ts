@@ -14,6 +14,20 @@ const TMDB_HEADERS = {
   "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
   "Accept": "application/json",
 };
+/** TMDB accepts either the legacy v3 API key or a v4 Read Access Token (JWT). */
+async function tmdbFetch(url: string, credential: string): Promise<Response> {
+  const token = credential.trim();
+  const isReadToken = token.split(".").length === 3;
+  if (isReadToken) {
+    const cleanUrl = new URL(url);
+    cleanUrl.searchParams.delete("api_key");
+    return fetch(cleanUrl.toString(), {
+      headers: { ...TMDB_HEADERS, Authorization: "Bearer " + token },
+    });
+  }
+  return tmdbFetch(url, key);
+}
+
 
 export function getEffectiveKey(apiKey?: string): string {
   if (apiKey && typeof apiKey === 'string' && apiKey.trim() && apiKey.trim() !== '""') {
@@ -103,7 +117,7 @@ export async function searchTmdb(
   }
 
   try {
-    let res = await fetch(url, { headers: TMDB_HEADERS });
+    let res = await tmdbFetch(url, key);
     if (!res.ok) {
       console.error("[TMDB] searchTmdb HTTP error:", res.status, url);
       return null;
@@ -115,7 +129,7 @@ export async function searchTmdb(
       const fallbackUrl = `https://api.themoviedb.org/3/search/${searchType}?api_key=${key}&query=${encodeURIComponent(
         query
       )}&language=pt-BR&include_adult=false`;
-      res = await fetch(fallbackUrl, { headers: TMDB_HEADERS });
+      res = await tmdbFetch(fallbackUrl, key);
       if (res.ok) {
         data = await res.json();
       }
@@ -187,7 +201,7 @@ export async function getTmdbDetails(
   const url = `https://api.themoviedb.org/3/${endpoint}/${tmdbId}?api_key=${key}&language=pt-BR&append_to_response=credits`;
 
   try {
-    const res = await fetch(url, { headers: TMDB_HEADERS });
+    const res = await tmdbFetch(url, key);
     if (!res.ok) {
       console.error("[TMDB] getTmdbDetails HTTP error:", res.status, url);
       return null;
@@ -245,7 +259,7 @@ export async function getTvSeasonEpisodes(
   if (!key) return epMap;
 
   try {
-    const res = await fetch(url, { headers: TMDB_HEADERS });
+    const res = await tmdbFetch(url, key);
     if (!res.ok) return epMap;
     const data: any = await res.json();
     for (const ep of data.episodes || []) {
@@ -295,7 +309,7 @@ export async function searchTmdbRemote(
     try {
       const endpoint = type === "Series" ? "tv" : (type === "Person" ? "person" : "movie");
       const url = `https://api.themoviedb.org/3/${endpoint}/${tmdbId.trim()}?api_key=${key}&language=pt-BR`;
-      const res = await fetch(url, { headers: TMDB_HEADERS });
+      const res = await tmdbFetch(url, key);
       if (res.ok) {
         const data: any = await res.json();
         const releaseDate = data.release_date || data.first_air_date || "";
@@ -327,7 +341,7 @@ export async function searchTmdbRemote(
   if (imdbId && imdbId.trim()) {
     try {
       const url = `https://api.themoviedb.org/3/find/${imdbId.trim()}?api_key=${key}&external_source=imdb_id&language=pt-BR`;
-      const res = await fetch(url, { headers: TMDB_HEADERS });
+      const res = await tmdbFetch(url, key);
       if (res.ok) {
         const data: any = await res.json();
         const results = (type === "Series" ? data.tv_results : data.movie_results) || [];
@@ -378,7 +392,7 @@ export async function searchTmdbRemote(
   }
 
   try {
-    let res = await fetch(url, { headers: TMDB_HEADERS });
+    let res = await tmdbFetch(url, key);
     if (!res.ok) {
       console.error("[TMDB] searchTmdbRemote HTTP error:", res.status, url);
       return [];
@@ -390,7 +404,7 @@ export async function searchTmdbRemote(
       const fallbackUrl = `https://api.themoviedb.org/3/search/${searchType}?api_key=${key}&query=${encodeURIComponent(
         effectiveQuery
       )}&language=pt-BR&include_adult=false`;
-      res = await fetch(fallbackUrl, { headers: TMDB_HEADERS });
+      res = await tmdbFetch(fallbackUrl, key);
       if (res.ok) {
         data = await res.json();
       }
@@ -435,7 +449,7 @@ export async function getTmdbImages(
   if (!key) return list;
 
   try {
-    const res = await fetch(url, { headers: TMDB_HEADERS });
+    const res = await tmdbFetch(url, key);
     if (!res.ok) return list;
     const data: any = await res.json();
 
