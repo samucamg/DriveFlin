@@ -277,8 +277,8 @@ window.addEventListener('load', function () {
       '<div style="font-weight:800;font-size:18px;color:#f3c65b;margin-bottom:5px">BAIXAR APLICATIVO WTV+</div>' +
       '<div style="font-size:13px;opacity:.85;margin-bottom:14px">Escolha o dispositivo para instalar</div>' +
       '<div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center">' +
-      '<a data-wtv-download="tv" href="' + TV_APK + '" download="WTV_PLUS_TV.apk" rel="noopener" style="box-sizing:border-box;display:block;flex:1 1 155px;padding:14px 10px;border-radius:11px;background:linear-gradient(135deg,#f8d878,#b77916);color:#17120a;font-weight:800;text-decoration:none">📺 BAIXAR PARA TV</a>' +
-      '<a data-wtv-download="mobile" href="' + MOBILE_APK + '" download="WTV_PLUS_CELULAR.apk" rel="noopener" style="box-sizing:border-box;display:block;flex:1 1 155px;padding:14px 10px;border-radius:11px;background:linear-gradient(135deg,#f8d878,#b77916);color:#17120a;font-weight:800;text-decoration:none">📱 BAIXAR PARA CELULAR</a>' +
+      '<a data-wtv-download="tv" href="' + TV_APK + '" rel="noopener" style="box-sizing:border-box;display:block;flex:1 1 155px;padding:14px 10px;border-radius:11px;background:linear-gradient(135deg,#f8d878,#b77916);color:#17120a;font-weight:800;text-decoration:none">📺 BAIXAR PARA TV</a>' +
+      '<a data-wtv-download="mobile" href="' + MOBILE_APK + '" rel="noopener" style="box-sizing:border-box;display:block;flex:1 1 155px;padding:14px 10px;border-radius:11px;background:linear-gradient(135deg,#f8d878,#b77916);color:#17120a;font-weight:800;text-decoration:none">📱 BAIXAR PARA CELULAR</a>' +
       '</div><div data-wtv-status role="status" aria-live="polite" style="display:none;margin-top:14px;font-size:13px;color:#f8d878"></div>' +
       '<div style="font-size:11px;opacity:.65;margin-top:11px">O download é gerenciado pelo navegador ou pelo Android.</div>';
     panel.addEventListener('click', function(ev) {
@@ -295,11 +295,8 @@ window.addEventListener('load', function () {
         document.head.appendChild(style);
       }
       link.setAttribute('aria-busy','true');
-      window.setTimeout(function() {
-        if (!status.isConnected) return;
-        status.textContent = 'Se o download não começar, toque novamente e confira os downloads do navegador ou as notificações do aparelho.';
-        link.removeAttribute('aria-busy');
-      }, 7000);
+      status.textContent = 'Download solicitado. Acompanhe a transferência na área de downloads ou nas notificações do aparelho.';
+      link.removeAttribute('aria-busy');
     });
     // Insere fora do formulário para não submeter o login ao tocar nos downloads.
     var form = login.querySelector('form, .manualLoginForm, .visualLoginForm');
