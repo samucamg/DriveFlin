@@ -63,7 +63,7 @@ function parseM3u(body: string, sourceId: string) {
     const id = sourceId + "_" + index;
     items.push({
       Name: name || "Canal " + (index + 1), Id: id, Number: index + 1,
-      ChannelNumber: String(index + 1), IsFolder: false, Type: " TvChannel",
+      ChannelNumber: String(index + 1), IsFolder: false, Type: "TvChannel",
       MediaType: "Video", MediaSources: [{ Id: id, Name: name, Path: "/LiveTv/LiveStreamFiles/" + encodeURIComponent(id) + "/stream", Protocol: "Http", SupportsDirectPlay: true, SupportsDirectStream: true, SupportsTranscoding: false }],
       ImageTags: attr("tvg-logo") ? { Primary: attr("tvg-logo") } : {},
       ProviderIds: attr("tvg-id") ? { "TvgId": attr("tvg-id") } : {},
@@ -125,7 +125,6 @@ export function registerIptvRoutes(app: Hono<any>) {
     return c.json({ Items: visible, TotalRecordCount: items.length, StartIndex: start });
   };
   app.get("/LiveTv/Channels", getChannels);
-  app.get("/LiveTv/Channels/ ಧ", getChannels);
   app.get("/LiveTv/Info", async (c: Ctx) => c.json({ IsEnabled: true, EnabledUsers: [], Services: [], TunerHosts: [] }));
   app.get("/LiveTv/Programs", (c: Ctx) => c.json({ Items: [], TotalRecordCount: 0, StartIndex: 0 }));
   app.get("/LiveTv/GuideInfo", (c: Ctx) => c.json({ Status: "Unavailable", ListingsProviderCount: 0 }));
