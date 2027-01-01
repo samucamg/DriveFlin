@@ -940,3 +940,29 @@ html[data-df-theme="wtv"] .emby-scroller,
 html[data-df-theme="wtv"] .scrollSlider {
   scrollbar-color: rgba(255,255,255,.35) rgba(255,255,255,.06) !important;
 }
+
+
+/* WTV+ — foco acessível para controle remoto, teclado e toque.
+   Mantém a navegação espacial nativa do Jellyfin; apenas torna o foco visível. */
+:where(button, a, input, select, textarea, [tabindex]):focus-visible {
+  outline: 3px solid #f2f2f2 !important;
+  outline-offset: 3px !important;
+  box-shadow: 0 0 0 5px rgba(255,255,255,.18) !important;
+}
+:where(.card, .cardScalable, .listItem, .emby-button):focus-visible,
+:where(.card, .cardScalable, .listItem, .emby-button).show-focus:focus {
+  outline: 3px solid #f2f2f2 !important;
+  outline-offset: 3px !important;
+}
+@media (pointer: coarse) {
+  :where(button, a, .emby-button, .navMenuOption) {
+    min-height: 44px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    transition-duration: .01ms !important;
+  }
+}
