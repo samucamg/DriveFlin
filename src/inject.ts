@@ -5,14 +5,11 @@
 // Ordem de escolha: preferência do aparelho (localStorage) > padrão do servidor (/setup).
 
 export const THEMES = [
-  { id: "wtv", name: "WTV+ Cinema Gold", desc: "Preto cinematográfico e dourado WTV+", swatch: "linear-gradient(135deg,#ffe18a,#a66c13)" },
-  { id: "projetor", name: "Projetor", desc: "Âmbar quente de sala de cinema", swatch: "linear-gradient(135deg,#ffb45a,#c2410c)" },
-  { id: "aurora", name: "Aurora OLED", desc: "Preto puro e verde-aurora", swatch: "linear-gradient(135deg,#34e0a1,#1bc4c9)" },
-  { id: "padrao", name: "Jellyfin original", desc: "Sem tema do DriveFlin", swatch: "#00a4dc" },
+  { id: "abyss", name: "Abyss Jellyfin", desc: "Interface Abyss padrão em todos os dispositivos", swatch: "#f5f5f7" },
 ] as const;
 
 export type ThemeId = (typeof THEMES)[number]["id"];
-export const DEFAULT_THEME: ThemeId = "wtv";
+export const DEFAULT_THEME: ThemeId = "abyss";
 
 export function isThemeId(v: unknown): v is ThemeId {
   return typeof v === "string" && THEMES.some((t) => t.id === v);
@@ -23,7 +20,7 @@ export function buildInjectScript(serverDefault: string): string {
   // JSON.stringify + troca de "<" impede fechar o <script> com dados.
   const themesJson = JSON.stringify(THEMES.map((t) => ({ id: t.id, name: t.name, desc: t.desc, swatch: t.swatch }))).replace(/</g, "\\u003c");
   return `
-<link rel="stylesheet" href="/assets/themes/driveflin-themes.css?v=14">
+<link rel="stylesheet" href="/assets/themes/driveflin-themes.css?v=15">
 <link rel="icon" type="image/svg+xml" href="/assets/brand/favicon.svg">
 <link rel="apple-touch-icon" href="/assets/brand/touchicon.png">
 <script>
@@ -141,6 +138,8 @@ export function buildInjectScript(serverDefault: string): string {
   }
 
   function addButton() {
+    // Tema Abyss é global e único; não exibir seletor de temas por dispositivo.
+    return;
     var target = findContainer();
     if (!target) return;
     var btn = document.getElementById('dfThemeButton');
