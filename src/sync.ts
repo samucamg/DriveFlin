@@ -127,7 +127,7 @@ async function syncSeriesFolder(env: any, gdrive: any, rc: any, libraryId: strin
             seenIds.push(seasonId);
             pending.push(env.DB.prepare(
               "INSERT INTO Items (Id, ParentId, LibraryId, Type, Name, IndexNumber, FolderId, Uuid) VALUES (?, ?, ?, 'Season', ?, ?, ?, ?) " +
-              "ON CONFLICT(Id) DO UPDATE SET Name=CASE WHEN Items.TmdbId IS NULL THEN excluded.Name ELSE Items.Name END, IndexNumber=excluded.IndexNumber, FolderId=excluded.FolderId, Uuid=excluded.Uuid"
+              "ON CONFLICT(Id) DO UPDATE SET Name=CASE WHEN Items.TmdbId IS NULL THEN excluded.Name ELSE Items.Name END, IndexNumber=excluded.IndexNumber, FolderId=excluded.FolderId, Uuid=excluded.Uuid WHERE Items.Name IS NOT excluded.Name OR Items.IndexNumber IS NOT excluded.IndexNumber OR Items.FolderId IS NOT excluded.FolderId OR Items.Uuid IS NOT excluded.Uuid"
             ).bind(seasonId, seriesId, libraryId, name, seasonNumber, fileId, toValidUuid(seasonId)));
           }
           children.push(encodeTask({ id: fileId, seasonId, seasonNumber }));
@@ -149,7 +149,7 @@ async function syncSeriesFolder(env: any, gdrive: any, rc: any, libraryId: strin
         const epNumber = ep ? parseInt(ep[1] || ep[2] || ep[3] || ep[4], 10) : 1;
         pending.push(env.DB.prepare(
           "INSERT INTO Items (Id, ParentId, LibraryId, Type, Name, IndexNumber, ParentIndexNumber, FileId, EncryptedName, Size, Uuid) VALUES (?, ?, ?, 'Episode', ?, ?, ?, ?, ?, ?, ?) " +
-          "ON CONFLICT(Id) DO UPDATE SET Name=CASE WHEN Items.TmdbId IS NULL THEN excluded.Name ELSE Items.Name END, IndexNumber=excluded.IndexNumber, ParentIndexNumber=excluded.ParentIndexNumber, FileId=excluded.FileId, EncryptedName=excluded.EncryptedName, Size=excluded.Size, Uuid=excluded.Uuid"
+          "ON CONFLICT(Id) DO UPDATE SET Name=CASE WHEN Items.TmdbId IS NULL THEN excluded.Name ELSE Items.Name END, IndexNumber=excluded.IndexNumber, ParentIndexNumber=excluded.ParentIndexNumber, FileId=excluded.FileId, EncryptedName=excluded.EncryptedName, Size=excluded.Size, Uuid=excluded.Uuid WHERE Items.Name IS NOT excluded.Name OR Items.IndexNumber IS NOT excluded.IndexNumber OR Items.ParentIndexNumber IS NOT excluded.ParentIndexNumber OR Items.FileId IS NOT excluded.FileId OR Items.EncryptedName IS NOT excluded.EncryptedName OR Items.Size IS NOT excluded.Size OR Items.Uuid IS NOT excluded.Uuid"
         ).bind(rowId, current.seasonId, libraryId, name, epNumber, current.seasonNumber, fileId, item.name, item.size || 0, toValidUuid(rowId)));
 
         if (pending.length >= 50) {
@@ -196,7 +196,7 @@ async function syncAllFilesInTree(env: any, gdrive: any, rc: any, libraryId: str
       if (!extensions.test(name)) continue;
       const rowId = prefix + fileId;
       seenIds.push(rowId);
-      pending.push(env.DB.prepare("INSERT INTO Items (Id, ParentId, LibraryId, Type, Name, FileId, EncryptedName, Size, Uuid) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(Id) DO UPDATE SET Name=CASE WHEN Items.TmdbId IS NULL THEN excluded.Name ELSE Items.Name END, Size=excluded.Size, FileId=excluded.FileId, EncryptedName=excluded.EncryptedName, Uuid=excluded.Uuid").bind(rowId, libraryId, libraryId, kind, name, fileId, item.name, item.size || 0, toValidUuid(rowId)));
+      pending.push(env.DB.prepare("INSERT INTO Items (Id, ParentId, LibraryId, Type, Name, FileId, EncryptedName, Size, Uuid) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(Id) DO UPDATE SET Name=CASE WHEN Items.TmdbId IS NULL THEN excluded.Name ELSE Items.Name END, Size=excluded.Size, FileId=excluded.FileId, EncryptedName=excluded.EncryptedName, Uuid=excluded.Uuid WHERE Items.Name IS NOT excluded.Name OR Items.Size IS NOT excluded.Size OR Items.FileId IS NOT excluded.FileId OR Items.EncryptedName IS NOT excluded.EncryptedName OR Items.Uuid IS NOT excluded.Uuid").bind(rowId, libraryId, libraryId, kind, name, fileId, item.name, item.size || 0, toValidUuid(rowId)));
       if (pending.length >= 50) { await env.DB.batch(pending); pending = []; }
     }
     if (pending.length) await env.DB.batch(pending);
@@ -218,7 +218,7 @@ async function syncMixedMediaTree(env: any, gdrive: any, rc: any, libraryId: str
       if (!kind) continue;
       const rowId = (kind === "Audio" ? "audio_" : "movie_") + fileId;
       seenIds.push(rowId);
-      pending.push(env.DB.prepare("INSERT INTO Items (Id, ParentId, LibraryId, Type, Name, FileId, EncryptedName, Size, Uuid) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(Id) DO UPDATE SET Name=CASE WHEN Items.TmdbId IS NULL THEN excluded.Name ELSE Items.Name END, Size=excluded.Size, FileId=excluded.FileId, EncryptedName=excluded.EncryptedName, Uuid=excluded.Uuid").bind(rowId, libraryId, libraryId, kind, name, fileId, item.name, item.size || 0, toValidUuid(rowId)));
+      pending.push(env.DB.prepare("INSERT INTO Items (Id, ParentId, LibraryId, Type, Name, FileId, EncryptedName, Size, Uuid) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(Id) DO UPDATE SET Name=CASE WHEN Items.TmdbId IS NULL THEN excluded.Name ELSE Items.Name END, Size=excluded.Size, FileId=excluded.FileId, EncryptedName=excluded.EncryptedName, Uuid=excluded.Uuid WHERE Items.Name IS NOT excluded.Name OR Items.Size IS NOT excluded.Size OR Items.FileId IS NOT excluded.FileId OR Items.EncryptedName IS NOT excluded.EncryptedName OR Items.Uuid IS NOT excluded.Uuid").bind(rowId, libraryId, libraryId, kind, name, fileId, item.name, item.size || 0, toValidUuid(rowId)));
       if (pending.length >= 50) { await env.DB.batch(pending); pending = []; }
     }
     if (pending.length) await env.DB.batch(pending);
@@ -261,7 +261,7 @@ async function syncTvLibrary(env: any, gdrive: any, rc: any, libraryId: string, 
       try { seriesName = await rc.decryptFileName(seriesName); } catch {}
       const seriesId = `series_${folderId}`;
       seenIds.push(seriesId);
-      await env.DB.prepare("INSERT INTO Items (Id, ParentId, LibraryId, Type, Name, FolderId, Uuid) VALUES (?, ?, ?, 'Series', ?, ?, ?) ON CONFLICT(Id) DO UPDATE SET Name=CASE WHEN Items.TmdbId IS NULL THEN excluded.Name ELSE Items.Name END, FolderId=excluded.FolderId, Uuid=excluded.Uuid").bind(seriesId, libraryId, libraryId, seriesName, folderId, toValidUuid(seriesId)).run();
+      await env.DB.prepare("INSERT INTO Items (Id, ParentId, LibraryId, Type, Name, FolderId, Uuid) VALUES (?, ?, ?, 'Series', ?, ?, ?) ON CONFLICT(Id) DO UPDATE SET Name=CASE WHEN Items.TmdbId IS NULL THEN excluded.Name ELSE Items.Name END, FolderId=excluded.FolderId, Uuid=excluded.Uuid WHERE Items.Name IS NOT excluded.Name OR Items.FolderId IS NOT excluded.FolderId OR Items.Uuid IS NOT excluded.Uuid").bind(seriesId, libraryId, libraryId, seriesName, folderId, toValidUuid(seriesId)).run();
       await syncSeriesFolder(env, gdrive, rc, libraryId, seriesId, folderId, seenIds);
       return;
     }
