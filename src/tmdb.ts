@@ -25,7 +25,7 @@ async function tmdbFetch(url: string, credential: string): Promise<Response> {
       headers: { ...TMDB_HEADERS, Authorization: "Bearer " + token },
     });
   }
-  return tmdbFetch(url, key);
+  return fetch(url, { headers: TMDB_HEADERS });
 }
 
 
