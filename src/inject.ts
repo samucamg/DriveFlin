@@ -5,11 +5,11 @@
 // Ordem de escolha: preferência do aparelho (localStorage) > padrão do servidor (/setup).
 
 export const THEMES = [
-  { id: "abyss", name: "Abyss Jellyfin", desc: "Interface Abyss padrão em todos os dispositivos", swatch: "#f5f5f7" },
+  { id: "padrao", name: "Jellyfin original", desc: "Interface original do Jellyfin, sem tema externo", swatch: "#00a4dc" },
 ] as const;
 
 export type ThemeId = (typeof THEMES)[number]["id"];
-export const DEFAULT_THEME: ThemeId = "abyss";
+export const DEFAULT_THEME: ThemeId = "padrao";
 
 export function isThemeId(v: unknown): v is ThemeId {
   return typeof v === "string" && THEMES.some((t) => t.id === v);
@@ -30,9 +30,8 @@ export function buildInjectScript(serverDefault: string): string {
   var SERVER_DEFAULT = ${JSON.stringify(def)};
   function valid(id) { for (var i = 0; i < THEMES.length; i++) if (THEMES[i].id === id) return true; return false; }
   function current() {
-    var saved = null;
-    try { saved = localStorage.getItem(KEY); } catch (e) {}
-    return valid(saved) ? saved : SERVER_DEFAULT;
+    // Restauração do Jellyfin original: ignora preferências antigas de tema salvas no aparelho.
+    return SERVER_DEFAULT;
   }
   function apply(id) { document.documentElement.setAttribute('data-df-theme', id); }
   apply(current());
@@ -178,8 +177,7 @@ export function buildInjectScript(serverDefault: string): string {
     setTimeout(function () { pending = false; addButton(); }, 250);
   }
   function start() {
-    addButton();
-    new MutationObserver(schedule).observe(document.body, { childList: true, subtree: true });
+    // Não injeta seletor visual: mantém a interface nativa do Jellyfin.
   }
   if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
 })();
