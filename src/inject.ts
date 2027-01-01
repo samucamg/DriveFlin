@@ -278,8 +278,12 @@ window.addEventListener('load', function () {
       '<div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center">' +
       '<a data-wtv-download="tv" href="' + TV_APK + '" download="WTV_PLUS_TV.apk" rel="noopener" style="box-sizing:border-box;display:block;flex:1 1 155px;padding:14px 10px;border-radius:10px;border:1px solid #777;background:#292929;color:#fff;font-weight:700;text-decoration:none">📺 BAIXAR PARA TV</a>' +
       '<a data-wtv-download="mobile" href="' + MOBILE_APK + '" download="WTV_PLUS_CELULAR.apk" rel="noopener" style="box-sizing:border-box;display:block;flex:1 1 155px;padding:14px 10px;border-radius:10px;border:1px solid #777;background:#292929;color:#fff;font-weight:700;text-decoration:none">📱 BAIXAR PARA CELULAR</a>' +
-      '</div><div data-wtv-status role="status" aria-live="polite" style="display:none;margin-top:14px;font-size:13px;color:#ddd"></div>' +
-      '<div style="font-size:11px;opacity:.7;margin-top:11px">Acompanhe a transferência no navegador ou nas notificações da TV/celular. O sistema avisará quando terminar.</div>';
+      '</div><div data-wtv-status role="status" aria-live="polite" style="display:none;margin-top:14px;padding:12px;border:1px solid rgba(255,255,255,.18);border-radius:10px;background:#202020;text-align:left">' +
+      '<div data-wtv-status-title style="font-size:13px;font-weight:700;color:#fff">Preparando download…</div>' +
+      '<div style="height:6px;background:#444;border-radius:8px;overflow:hidden;margin-top:10px"><div data-wtv-progress style="height:100%;width:35%;background:#f5f5f7;border-radius:8px;animation:wtvDownloadPulse 1.1s ease-in-out infinite alternate"></div></div>' +
+      '<div data-wtv-status-detail style="font-size:11px;color:#ccc;margin-top:8px">Aguarde enquanto o dispositivo inicia a transferência.</div></div>' +
+      '<style>@keyframes wtvDownloadPulse{from{transform:translateX(-110%)}to{transform:translateX(230%)}}</style>' +
+      '<div style="font-size:11px;opacity:.7;margin-top:11px">O navegador ou Android mostrará o progresso real e avisará quando o arquivo terminar de baixar.</div>';
     panel.addEventListener('click', function(ev) {
       var link = ev.target.closest('a[data-wtv-download]');
       if (!link) return;
@@ -288,8 +292,16 @@ window.addEventListener('load', function () {
       var status = panel.querySelector('[data-wtv-status]');
       var label = link.getAttribute('data-wtv-download') === 'tv' ? 'WTV+ para TV' : 'WTV+ para celular';
       status.style.display = 'block';
-      status.textContent = 'Download de ' + label + ' iniciado. Acompanhe o progresso nas notificações ou no gerenciador de downloads.';
+      status.querySelector('[data-wtv-status-title]').textContent = 'Baixando ' + label + '…';
+      status.querySelector('[data-wtv-status-detail]').textContent = 'Transferência iniciada. Confira o progresso nas notificações do Android ou na lista de downloads do navegador.';
       link.setAttribute('aria-busy', 'true');
+      link.style.opacity = '.65';
+      link.style.pointerEvents = 'none';
+      window.setTimeout(function () {
+        link.removeAttribute('aria-busy');
+        link.style.opacity = '';
+        link.style.pointerEvents = '';
+      }, 5000);
     });
     // Insere fora do formulário para não submeter o login ao tocar nos downloads.
     var form = login.querySelector('form, .manualLoginForm, .visualLoginForm');
