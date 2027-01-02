@@ -98,6 +98,67 @@ app.use("*", async (c, next) => {
   await next();
 });
 
+// Middleware global de autenticação registrado antes das rotas protegidas.
+// As funções e constantes declaradas abaixo já estarão inicializadas quando uma requisição chegar.
+app.use("*", async (c, next) => {
+  const access = classifyRoute(c.req.method, c.req.path);
+  if (access === "anon") {
+    c.set("auth", null);
+    return next();
+  }
+
+  const db = c.env.DB;
+  let session: SessionUser | null = null;
+  const info = extractAuth(c.req.raw);
+  if (info.token) {
+    session = await lookupSession(db, info.token, defaultPolicy, toValidUuid);
+  }
+  let viaBasic = false;
+  if (!session && access === "html-admin") {
+    const basic = extractBasic(c.req.raw);
+    if (basic) {
+      session = await loginWithBasic(c, basic.user, basic.pass);
+      viaBasic = !!session;
+    }
+  }
+
+  if (!session) {
+    if (access === "html-admin") {
+      return new Response("Login de administrador necessário.", {
+        status: 401,
+        headers: { "WWW-Authenticate": 'Basic realm="DriveFlin", charset="UTF-8"', "Content-Type": "text/plain; charset=utf-8" },
+      });
+    }
+    return c.json({ error: "Unauthorized" }, 401);
+  }
+
+  if ((access === "admin" || access === "html-admin") && !session.isAdmin) {
+    return c.json({ error: "Forbidden" }, 403);
+  }
+
+  // Páginas HTML com Basic: bloqueia POST vindo de outro site (CSRF).
+  if (viaBasic && !["GET", "HEAD"].includes(c.req.method.toUpperCase()) && !isSameOriginRequest(c)) {
+    return c.json({ error: "Forbidden" }, 403);
+  }
+
+  // Usuário comum só acessa os próprios dados.
+  if (!session.isAdmin) {
+    const m = c.req.path.match(/^\/users\/([^/]+)/i);
+    if (m && !RESERVED_USER_SEGMENTS.has(m[1].toLowerCase()) && !isSameUser(m[1], session)) {
+      return c.json({ error: "Forbidden" }, 403);
+    }
+    const url = new URL(c.req.url);
+    for (const [k, v] of url.searchParams) {
+      if (k.toLowerCase() === "userid" && v && !isSameUser(v, session)) {
+        return c.json({ error: "Forbidden" }, 403);
+      }
+    }
+  }
+
+  c.set("auth", session);
+  await next();
+});
+
 function getImageTag(fileId: string | null | undefined): string | undefined {
   if (!fileId) return undefined;
   let hash = 0;
@@ -330,7 +391,7 @@ app.use("*", async (c, next) => {
 type Access = "anon" | "user" | "admin" | "html-admin";
 
 const RESERVED_USER_SEGMENTS = new Set([
-  "public", "authenticatebyname", "authenticatewithquickconnect", "new", "forgotpassword", "password",
+  "public", "me", "authenticatebyname", "authenticatewithquickconnect", "new", "forgotpassword", "password",
 ]);
 
 export function classifyRoute(method: string, rawPath: string): Access {
@@ -434,64 +495,7 @@ async function loginWithBasic(c: any, user: string, pass: string): Promise<Sessi
   };
 }
 
-app.use("*", async (c, next) => {
-  const access = classifyRoute(c.req.method, c.req.path);
-  if (access === "anon") {
-    c.set("auth", null);
-    return next();
-  }
 
-  const db = c.env.DB;
-  let session: SessionUser | null = null;
-  const info = extractAuth(c.req.raw);
-  if (info.token) {
-    session = await lookupSession(db, info.token, defaultPolicy, toValidUuid);
-  }
-  let viaBasic = false;
-  if (!session && access === "html-admin") {
-    const basic = extractBasic(c.req.raw);
-    if (basic) {
-      session = await loginWithBasic(c, basic.user, basic.pass);
-      viaBasic = !!session;
-    }
-  }
-
-  if (!session) {
-    if (access === "html-admin") {
-      return new Response("Login de administrador necessário.", {
-        status: 401,
-        headers: { "WWW-Authenticate": 'Basic realm="DriveFlin", charset="UTF-8"', "Content-Type": "text/plain; charset=utf-8" },
-      });
-    }
-    return c.json({ error: "Unauthorized" }, 401);
-  }
-
-  if ((access === "admin" || access === "html-admin") && !session.isAdmin) {
-    return c.json({ error: "Forbidden" }, 403);
-  }
-
-  // Páginas HTML com Basic: bloqueia POST vindo de outro site (CSRF).
-  if (viaBasic && !["GET", "HEAD"].includes(c.req.method.toUpperCase()) && !isSameOriginRequest(c)) {
-    return c.json({ error: "Forbidden" }, 403);
-  }
-
-  // Usuário comum só acessa os próprios dados.
-  if (!session.isAdmin) {
-    const m = c.req.path.match(/^\/users\/([^/]+)/i);
-    if (m && !RESERVED_USER_SEGMENTS.has(m[1].toLowerCase()) && !isSameUser(m[1], session)) {
-      return c.json({ error: "Forbidden" }, 403);
-    }
-    const url = new URL(c.req.url);
-    for (const [k, v] of url.searchParams) {
-      if (k.toLowerCase() === "userid" && v && !isSameUser(v, session)) {
-        return c.json({ error: "Forbidden" }, 403);
-      }
-    }
-  }
-
-  c.set("auth", session);
-  await next();
-});
 
 // As rotas de plugins são registradas depois do middleware global de autenticação.
 registerPluginRoutes(app);
