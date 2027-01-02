@@ -1,0 +1,62 @@
+name: Build WTV+ Android apps
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "android-app/**"
+      - ".github/workflows/build-android.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: wtvplus-android-release
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Generate WTV+ launcher icons from brand logo
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y librsvg2-bin
+          for spec in "mipmap-mdpi 48" "mipmap-hdpi 72" "mipmap-xhdpi 96" "mipmap-xxhdpi 144" "mipmap-xxxhdpi 192"; do
+            set -- $spec
+            mkdir -p android-app/app/src/main/res/$1
+            rsvg-convert -w $2 -h $2 public/assets/brand/wtv-logo.svg -o android-app/app/src/main/res/$1/ic_launcher.png
+            cp android-app/app/src/main/res/$1/ic_launcher.png android-app/app/src/main/res/$1/ic_launcher_round.png
+          done
+          mkdir -p android-app/app/src/main/res/drawable-nodpi
+          rsvg-convert -w 512 -h 512 public/assets/brand/wtv-logo.svg -o android-app/app/src/main/res/drawable-nodpi/wtv_logo.png
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Build Android TV and mobile APKs
+        working-directory: android-app
+        run: gradle :app:assembleTvDebug :app:assembleMobileDebug
+      - name: Prepare APK files
+        run: |
+          mkdir -p release-apks
+          cp android-app/app/build/outputs/apk/tv/debug/app-tv-debug.apk release-apks/WTV_PLUS_TV.apk
+          cp android-app/app/build/outputs/apk/mobile/debug/app-mobile-debug.apk release-apks/WTV_PLUS_CELULAR.apk
+      - name: Publish APKs on GitHub Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: wtvplus-v1.0.0-build${{ github.run_number }}
+          name: WTV+ Android — build ${{ github.run_number }}
+          make_latest: true
+          files: |
+            release-apks/WTV_PLUS_TV.apk
+            release-apks/WTV_PLUS_CELULAR.apk
+          fail_on_unmatched_files: true

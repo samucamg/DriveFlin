@@ -1,24 +1,11 @@
 name = "driveflin"
 main = "src/index.ts"
 compatibility_date = "2024-04-05"
-
-# Deploys pelo Git não removem variáveis que existam só no painel da Cloudflare.
 keep_vars = true
 
 [assets]
 directory = "public"
 
-# ─────────────────────────────────────────────────────────────────────────────
-# CAMPOS EXIBIDOS NO MOMENTO DA INSTALAÇÃO (Cloudflare Workers & Pages).
-#
-# Estes sete campos aparecem no painel da Cloudflare durante a instalação.
-# Eles permanecem aqui para que um novo usuário consiga fazer o setup.
-#
-# Persistência: na primeira requisição depois de preenchidos, os valores são
-# gravados no KV (DRIVEFLIN_CONFIG). Quando um commit/redeploy zerar estes campos,
-# o DriveFlin continua usando o que está salvo no KV. Para trocar um valor,
-# basta preencher o campo de novo. Não remova este bloco.
-# ─────────────────────────────────────────────────────────────────────────────
 [vars]
 GDRIVE_CLIENT_ID     = ""
 GDRIVE_CLIENT_SECRET = ""
@@ -28,14 +15,29 @@ TMDB_API_KEY         = ""
 RCLONE_PASS          = ""
 RCLONE_SALT          = ""
 
-# KV criado automaticamente no primeiro deploy (guarda as variáveis de instalação).
 [[kv_namespaces]]
 binding = "DRIVEFLIN_CONFIG"
+id = "48a355f916bc40db9bd199541f4689e4"
 
 [[d1_databases]]
 binding = "DB"
 database_name = "jellyfin_db_prod"
+database_id = "665de5a9-f05e-4615-b469-896997fe99f2"
 
-# Auto-scan Google Drive libraries every hour
 [triggers]
 crons = ["0 * * * *"]
+
+[observability]
+enabled = true
+head_sampling_rate = 1
+
+[observability.logs]
+enabled = true
+invocation_logs = true
+persist = true
+head_sampling_rate = 1
+
+[observability.traces]
+enabled = true
+persist = true
+head_sampling_rate = 0.1

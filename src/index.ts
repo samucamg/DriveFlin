@@ -18,6 +18,7 @@ import {
   hashPassword,
   verifyPassword,
   parsePolicy,
+  LEGACY_ADMIN_ID,
   randomHex,
   tooManyFailures,
   recordFailure,
@@ -33,6 +34,7 @@ type Bindings = {
   GDRIVE_REFRESH_TOKEN: string;
   GDRIVE_TEAM_DRIVE_ID: string;
   TMDB_API_KEY: string;
+  TMDB_READ_TOKEN?: string;
   GDRIVE_MEDIA_FOLDER_ID?: string;
   ADMIN_PASSWORD?: string;
   SERVER_ID?: string;
@@ -45,6 +47,18 @@ type Bindings = {
 };
 
 const app = new Hono<{ Bindings: Bindings; Variables: { auth: SessionUser | null } }>();
+
+// Downloads públicos dos APKs WTV+: URLs estáveis no mesmo domínio do site.
+// Os binários são publicados como assets da release mais recente do GitHub.
+const WTV_RELEASE_BASE = "https://github.com/wellington2050junior-dot/DriveFlin/releases/latest/download";
+app.get("/downloads/wtv-tv.apk", (c) =>
+  c.redirect(WTV_RELEASE_BASE + "/WTV_PLUS_TV.apk", 302),
+);
+app.get("/downloads/wtv-mobile.apk", (c) =>
+  c.redirect(WTV_RELEASE_BASE + "/WTV_PLUS_CELULAR.apk", 302),
+);
+
+
 
 // Ativar CORS para todos os apps web/mobile do Jellyfin
 app.use(
@@ -81,6 +95,67 @@ app.use("*", async (c, next) => {
     // Só o caminho: a query pode conter api_key/ApiKey (token de acesso).
     console.log(`[REQ] ${c.req.method} ${p} | UA: ${ua.slice(0, 60)}`);
   }
+  await next();
+});
+
+// Middleware global de autenticação registrado antes das rotas protegidas.
+// As funções e constantes declaradas abaixo já estarão inicializadas quando uma requisição chegar.
+app.use("*", async (c, next) => {
+  const access = classifyRoute(c.req.method, c.req.path);
+  if (access === "anon") {
+    c.set("auth", null);
+    return next();
+  }
+
+  const db = c.env.DB;
+  let session: SessionUser | null = null;
+  const info = extractAuth(c.req.raw);
+  if (info.token) {
+    session = await lookupSession(db, info.token, defaultPolicy, toValidUuid);
+  }
+  let viaBasic = false;
+  if (!session && access === "html-admin") {
+    const basic = extractBasic(c.req.raw);
+    if (basic) {
+      session = await loginWithBasic(c, basic.user, basic.pass);
+      viaBasic = !!session;
+    }
+  }
+
+  if (!session) {
+    if (access === "html-admin") {
+      return new Response("Login de administrador necessário.", {
+        status: 401,
+        headers: { "WWW-Authenticate": 'Basic realm="DriveFlin", charset="UTF-8"', "Content-Type": "text/plain; charset=utf-8" },
+      });
+    }
+    return c.json({ error: "Unauthorized" }, 401);
+  }
+
+  if ((access === "admin" || access === "html-admin") && !session.isAdmin) {
+    return c.json({ error: "Forbidden" }, 403);
+  }
+
+  // Páginas HTML com Basic: bloqueia POST vindo de outro site (CSRF).
+  if (viaBasic && !["GET", "HEAD"].includes(c.req.method.toUpperCase()) && !isSameOriginRequest(c)) {
+    return c.json({ error: "Forbidden" }, 403);
+  }
+
+  // Usuário comum só acessa os próprios dados.
+  if (!session.isAdmin) {
+    const m = c.req.path.match(/^\/users\/([^/]+)/i);
+    if (m && !RESERVED_USER_SEGMENTS.has(m[1].toLowerCase()) && !isSameUser(m[1], session)) {
+      return c.json({ error: "Forbidden" }, 403);
+    }
+    const url = new URL(c.req.url);
+    for (const [k, v] of url.searchParams) {
+      if (k.toLowerCase() === "userid" && v && !isSameUser(v, session)) {
+        return c.json({ error: "Forbidden" }, 403);
+      }
+    }
+  }
+
+  c.set("auth", session);
   await next();
 });
 
@@ -177,6 +252,8 @@ function stripLegacyThemeImports(css: string): string {
   return String(css || "").replace(/@import\s+url\(\s*['"]?https:\/\/cdn\.jsdelivr\.net\/gh\/prayag17\/JellyFlix[^)]*\)\s*;?/gi, "");
 }
 import { oauthHtml } from "./oauth_page";
+import { registerPluginRoutes } from "./plugins";
+import { registerIptvRoutes } from "./iptv";
 
 let schemaReady = false;
 async function ensureSchema(db: D1Database, env?: any) {
@@ -314,7 +391,7 @@ app.use("*", async (c, next) => {
 type Access = "anon" | "user" | "admin" | "html-admin";
 
 const RESERVED_USER_SEGMENTS = new Set([
-  "public", "authenticatebyname", "authenticatewithquickconnect", "new", "forgotpassword", "password",
+  "public", "me", "authenticatebyname", "authenticatewithquickconnect", "new", "forgotpassword", "password",
 ]);
 
 export function classifyRoute(method: string, rawPath: string): Access {
@@ -323,7 +400,7 @@ export function classifyRoute(method: string, rawPath: string): Access {
   const read = m === "GET" || m === "HEAD";
 
   if (m === "OPTIONS") return "anon";
-  if (p === "/" || p === "/web" || p.startsWith("/web/")) return "anon";
+  if (p === "/" || p === "/web" || p.startsWith("/web/") || p === "/downloads/wtv-tv.apk" || p === "/downloads/wtv-mobile.apk") return "anon";
   if (read && (p === "/oauth" || p === "/token" || p === "/generator")) return "anon";
   if (m === "POST" && p === "/api/oauth/exchange") return "anon";
   if (p === "/system/ping") return "anon";
@@ -418,64 +495,10 @@ async function loginWithBasic(c: any, user: string, pass: string): Promise<Sessi
   };
 }
 
-app.use("*", async (c, next) => {
-  const access = classifyRoute(c.req.method, c.req.path);
-  if (access === "anon") {
-    c.set("auth", null);
-    return next();
-  }
 
-  const db = c.env.DB;
-  let session: SessionUser | null = null;
-  const info = extractAuth(c.req.raw);
-  if (info.token) {
-    session = await lookupSession(db, info.token, defaultPolicy, toValidUuid);
-  }
-  let viaBasic = false;
-  if (!session && access === "html-admin") {
-    const basic = extractBasic(c.req.raw);
-    if (basic) {
-      session = await loginWithBasic(c, basic.user, basic.pass);
-      viaBasic = !!session;
-    }
-  }
 
-  if (!session) {
-    if (access === "html-admin") {
-      return new Response("Login de administrador necessário.", {
-        status: 401,
-        headers: { "WWW-Authenticate": 'Basic realm="DriveFlin", charset="UTF-8"', "Content-Type": "text/plain; charset=utf-8" },
-      });
-    }
-    return c.json({ error: "Unauthorized" }, 401);
-  }
-
-  if ((access === "admin" || access === "html-admin") && !session.isAdmin) {
-    return c.json({ error: "Forbidden" }, 403);
-  }
-
-  // Páginas HTML com Basic: bloqueia POST vindo de outro site (CSRF).
-  if (viaBasic && !["GET", "HEAD"].includes(c.req.method.toUpperCase()) && !isSameOriginRequest(c)) {
-    return c.json({ error: "Forbidden" }, 403);
-  }
-
-  // Usuário comum só acessa os próprios dados.
-  if (!session.isAdmin) {
-    const m = c.req.path.match(/^\/users\/([^/]+)/i);
-    if (m && !RESERVED_USER_SEGMENTS.has(m[1].toLowerCase()) && !isSameUser(m[1], session)) {
-      return c.json({ error: "Forbidden" }, 403);
-    }
-    const url = new URL(c.req.url);
-    for (const [k, v] of url.searchParams) {
-      if (k.toLowerCase() === "userid" && v && !isSameUser(v, session)) {
-        return c.json({ error: "Forbidden" }, 403);
-      }
-    }
-  }
-
-  c.set("auth", session);
-  await next();
-});
+// As rotas de plugins são registradas depois do middleware global de autenticação.
+registerPluginRoutes(app);
 
 // ROTAS DO GERADOR DE TOKEN OAUTH
 app.get("/oauth", (c) => c.html(oauthHtml));
@@ -604,11 +627,16 @@ app.get("/web/*", async (c) => {
 // Rota para disparar o Sync manualmente (somente administrador)
 const handleManualSync = async (c: any) => {
   try {
-    await runSync(c.env);
-    return c.json({ message: "Sync completed successfully" });
+    const result = await runSync(c.env);
+    return c.json({
+      message: "Sincronização concluída",
+      success: result.success,
+      totalIndexed: result.totalIndexed,
+      libraries: result.libraries,
+    });
   } catch (e: any) {
     console.error("[sync] erro:", e);
-    return c.json({ error: "Sync failed" }, 500);
+    return c.json({ error: "Sincronização incompleta", details: String(e?.message || e) }, 500);
   }
 };
 app.get("/sync", handleManualSync);
@@ -659,6 +687,10 @@ app.get("/setup", async (c) => {
       <input type="text" name="folderId" placeholder="Google Drive Folder ID" aria-label="Google Drive Folder ID" required />
       <button type="submit">Add Library</button>
     </form>
+    <h2>IPTV</h2>
+    <p class="muted"><a href="/setup/iptv">Adicionar e gerenciar listas M3U/M3U8 →</a></p>
+    <h2>Extensões</h2>
+    <p class="muted"><a href="/setup/plugins">Abrir Gerenciador de Plugins →</a></p>
     <h2>Sync</h2>
     <form class="row" method="POST" action="/sync"><button type="submit">Run Sync Now</button></form>
     <h2>Tema padrão do app</h2>
@@ -672,35 +704,57 @@ app.get("/setup", async (c) => {
 });
 
 app.post("/setup/theme", async (c) => {
-  const body = await c.req.parseBody();
-  const theme = String(body.theme || "");
-  if (!isThemeId(theme)) return c.text("Tema inválido", 400);
-  await c.env.DB.prepare(
-    "INSERT INTO Config (Key, Value) VALUES ('DriveFlinTheme', ?) ON CONFLICT(Key) DO UPDATE SET Value = excluded.Value",
-  ).bind(theme).run();
-  return c.redirect("/setup");
+  try {
+    const body = await c.req.parseBody();
+    const theme = String(body.theme || "");
+    if (!isThemeId(theme)) return c.text("Tema inválido", 400);
+    const result = await c.env.DB.prepare(
+      "INSERT INTO Config (Key, Value) VALUES ('DriveFlinTheme', ?) ON CONFLICT(Key) DO UPDATE SET Value = excluded.Value",
+    ).bind(theme).run();
+    return c.redirect("/setup");
+  } catch (error) {
+    console.error("[setup] Falha ao salvar tema:", error);
+    return c.text("Não foi possível salvar o tema. O banco não confirmou a gravação; tente novamente mais tarde.", 503);
+  }
 });
 
 app.post("/setup/add", async (c) => {
-  const body = await c.req.parseBody();
-  const libId = String(body.id || "").trim();
-  if (!/^[A-Za-z0-9_.-]{1,80}$/.test(libId) || !body.name || !body.folderId) {
-    return c.text("Dados inválidos", 400);
+  try {
+    const body = await c.req.parseBody();
+    const libId = String(body.id || "").trim();
+    const name = String(body.name || "").trim();
+    const folderId = String(body.folderId || "").trim();
+    if (!/^[A-Za-z0-9_.-]{1,80}$/.test(libId) || !name || !folderId) return c.text("Dados inválidos", 400);
+    const result = await c.env.DB.prepare(
+      "INSERT INTO Libraries (Id, Name, FolderId, Uuid) VALUES (?, ?, ?, ?)",
+    ).bind(libId, name, folderId, toValidUuid(libId)).run();
+    return c.redirect("/setup");
+  } catch (error) {
+    console.error("[setup] Falha ao cadastrar biblioteca:", error);
+    return c.text("Não foi possível cadastrar a biblioteca. Verifique o limite de gravações do D1 e tente novamente.", 503);
   }
-  await c.env.DB.prepare(
-    "INSERT INTO Libraries (Id, Name, FolderId, Uuid) VALUES (?, ?, ?, ?)",
-  )
-    .bind(libId, body.name, body.folderId, toValidUuid(libId))
-    .run();
-  return c.redirect("/setup");
 });
 
 app.post("/setup/delete", async (c) => {
-  const body = await c.req.parseBody();
-  await c.env.DB.prepare("DELETE FROM Libraries WHERE Id = ?")
-    .bind(body.id)
-    .run();
-  return c.redirect("/setup");
+  try {
+    const body = await c.req.parseBody();
+    const id = String(body.id || "").trim();
+    if (!id) return c.text("ID da biblioteca não informado", 400);
+    const exists = await c.env.DB.prepare("SELECT Id FROM Libraries WHERE Id = ?").bind(id).first();
+    if (!exists) return c.text("Biblioteca não encontrada", 404);
+    // Limpeza coordenada: só remove os itens e filas desta biblioteca.
+    const result = await c.env.DB.batch([
+      c.env.DB.prepare("DELETE FROM SyncQueue WHERE JobKey LIKE ?").bind(id + ":%"),
+      c.env.DB.prepare("DELETE FROM SyncJobs WHERE JobKey LIKE ?").bind(id + ":%"),
+      c.env.DB.prepare("DELETE FROM Items WHERE LibraryId = ?").bind(id),
+      c.env.DB.prepare("DELETE FROM Libraries WHERE Id = ?").bind(id),
+    ]);
+    if (result.some((item: any) => item?.success === false)) throw new Error("D1 recusou remover a biblioteca");
+    return c.redirect("/setup");
+  } catch (error) {
+    console.error("[setup] Falha ao remover biblioteca:", error);
+    return c.text("Não foi possível remover a biblioteca. Nenhum sucesso foi informado sem confirmação do D1; tente novamente quando o banco estiver disponível.", 503);
+  }
 });
 
 // JELLYFIN MOCK API
@@ -745,6 +799,16 @@ const getSystemInfo = (c: any) => {
   });
 };
 
+// Health-check compatível com Jellyfin. Clientes consultam /System/Ping
+// para confirmar que o servidor continua acessível; sem esta rota o Worker
+// respondia 404 e o app podia marcar o servidor como desconectado após o login.
+const handleSystemPing = (c: any) => c.text("Jellyfin Server", 200, {
+  "Content-Type": "text/plain; charset=utf-8",
+  "Cache-Control": "no-store, no-cache, must-revalidate",
+});
+app.get("/System/Ping", handleSystemPing);
+app.get("/system/ping", handleSystemPing);
+
 // 1. System Info (Server Discovery)
 app.get("/System/Info/Public", getSystemInfo);
 app.get("/system/info/public", getSystemInfo);
@@ -783,6 +847,7 @@ app.get("/socket/*", (c) => {
   return c.text("WebSocket upgrade expected", 426);
 });
 
+// Configuração administrativa: erros de D1 são retornados ao cliente, nunca mascarados como sucesso.
 // Web UI Requirements & Administration
 const defaultBrandingConfig = {
   LoginDisclaimer: "",
@@ -793,21 +858,31 @@ const defaultBrandingConfig = {
 app.get("/Branding/Configuration", async (c) => {
   try {
     const row: any = await c.env.DB.prepare("SELECT Value FROM Config WHERE Key = 'BrandingConfig'").first();
-    if (row && row.Value) {
-      return c.json({ ...defaultBrandingConfig, ...JSON.parse(row.Value) });
+    if (!row?.Value) return c.json(defaultBrandingConfig);
+    const saved = JSON.parse(String(row.Value));
+    if (!saved || typeof saved !== "object" || Array.isArray(saved)) {
+      console.error("[config] BrandingConfig inválida no D1");
+      return c.json({ error: "Configuração de marcação inválida no banco" }, 500);
     }
-  } catch (e) {}
-  return c.json(defaultBrandingConfig);
+    return c.json({ ...defaultBrandingConfig, ...saved });
+  } catch (error) {
+    console.error("[config] Falha ao carregar BrandingConfig:", error);
+    return c.json({ error: "Não foi possível carregar a configuração; os dados existentes foram preservados." }, 503);
+  }
 });
 
 app.post("/Branding/Configuration", async (c) => {
   try {
     const body = await c.req.json();
-    await c.env.DB.prepare(
+    if (!body || typeof body !== "object" || Array.isArray(body)) return c.json({ error: "Formato de configuração inválido" }, 400);
+    const result = await c.env.DB.prepare(
       "INSERT INTO Config (Key, Value) VALUES ('BrandingConfig', ?) ON CONFLICT(Key) DO UPDATE SET Value = excluded.Value"
     ).bind(JSON.stringify(body)).run();
-  } catch (e) {}
-  return c.body(null, 204);
+    return c.body(null, 204);
+  } catch (error) {
+    console.error("[config] Falha ao salvar BrandingConfig:", error);
+    return c.json({ error: "Não foi possível salvar a configuração. O banco recusou a gravação; tente novamente após liberar a cota do D1." }, 503);
+  }
 });
 
 app.get("/Branding/Css", async (c) => {
@@ -879,43 +954,57 @@ const defaultSystemConfig = {
 app.get("/System/Configuration", async (c) => {
   try {
     const row: any = await c.env.DB.prepare("SELECT Value FROM Config WHERE Key = 'SystemConfig'").first();
-    if (row && row.Value) {
-      return c.json({ ...defaultSystemConfig, ...JSON.parse(row.Value) });
-    }
-  } catch (e) {}
-  return c.json(defaultSystemConfig);
+    if (!row?.Value) return c.json(defaultSystemConfig);
+    const saved = JSON.parse(String(row.Value));
+    if (!saved || typeof saved !== "object" || Array.isArray(saved)) return c.json({ error: "Configuração do sistema inválida no banco." }, 500);
+    return c.json({ ...defaultSystemConfig, ...saved });
+  } catch (error) {
+    console.error("[config] Falha ao carregar SystemConfig:", error);
+    return c.json({ error: "Não foi possível carregar as configurações. Os dados existentes foram preservados." }, 503);
+  }
 });
 
 app.post("/System/Configuration", async (c) => {
   try {
     const body = await c.req.json();
-    await c.env.DB.prepare(
+    if (!body || typeof body !== "object" || Array.isArray(body)) return c.json({ error: "Formato de configuração inválido" }, 400);
+    const result = await c.env.DB.prepare(
       "INSERT INTO Config (Key, Value) VALUES ('SystemConfig', ?) ON CONFLICT(Key) DO UPDATE SET Value = excluded.Value"
     ).bind(JSON.stringify(body)).run();
-  } catch (e) {}
-  return c.body(null, 204);
+    return c.body(null, 204);
+  } catch (error) {
+    console.error("[config] Falha ao salvar SystemConfig:", error);
+    return c.json({ error: "Não foi possível salvar as configurações. Nenhum dado existente foi apagado; verifique a disponibilidade/cota do D1." }, 503);
+  }
 });
 
 app.get("/System/Configuration/:key", async (c) => {
   const key = c.req.param("key");
+  if (!/^[A-Za-z0-9_.-]{1,100}$/.test(key)) return c.json({ error: "Chave de configuração inválida." }, 400);
   try {
     const row: any = await c.env.DB.prepare("SELECT Value FROM Config WHERE Key = ?").bind(`SystemConfig_${key}`).first();
-    if (row && row.Value) {
-      return c.json(JSON.parse(row.Value));
-    }
-  } catch (e) {}
-  return c.json({});
+    if (!row?.Value) return c.json({});
+    return c.json(JSON.parse(String(row.Value)));
+  } catch (error) {
+    console.error("[config] Falha ao carregar configuração individual:", key, error);
+    return c.json({ error: "Não foi possível carregar esta configuração." }, 503);
+  }
 });
 
 app.post("/System/Configuration/:key", async (c) => {
   const key = c.req.param("key");
+  if (!/^[A-Za-z0-9_.-]{1,100}$/.test(key)) return c.json({ error: "Chave de configuração inválida" }, 400);
   try {
     const body = await c.req.json();
-    await c.env.DB.prepare(
+    if (!body || typeof body !== "object" || Array.isArray(body)) return c.json({ error: "Formato de configuração inválido" }, 400);
+    const result = await c.env.DB.prepare(
       "INSERT INTO Config (Key, Value) VALUES (?, ?) ON CONFLICT(Key) DO UPDATE SET Value = excluded.Value"
     ).bind(`SystemConfig_${key}`, JSON.stringify(body)).run();
-  } catch (e) {}
-  return c.body(null, 204);
+    return c.body(null, 204);
+  } catch (error) {
+    console.error("[config] Falha ao salvar configuração individual:", key, error);
+    return c.json({ error: "Não foi possível salvar esta configuração. Os dados existentes foram preservados." }, 503);
+  }
 });
 
 app.get("/Localization/Options", (c) =>
@@ -1299,11 +1388,42 @@ const handleNewUser = async (c: any) => {
 
   const password = String(body.Password || "");
   const id = crypto.randomUUID().replace(/-/g, "").toLowerCase();
+  // A criação aceita as mesmas permissões do formulário de edição.
+  // Conta nova nunca recebe privilégios administrativos implicitamente.
+  const requestedPolicy = body.Policy && typeof body.Policy === "object" && !Array.isArray(body.Policy)
+    ? body.Policy
+    : {};
   const userPolicy = {
     ...defaultPolicy,
+    ...requestedPolicy,
+    // Padrão para TODAS as contas novas conforme as opções marcadas nas telas:
+    // permissões de reprodução, TV ao vivo, controle remoto, coleções,
+    // legendas, exclusão de mídia e SyncPlay habilitadas.
+    // Administração, download e conta desativada permanecem desabilitados.
+    // Ocultar da tela de login vem marcado, mas pode ser desmarcado no cadastro.
     IsAdministrator: false,
-    EnableAllFolders: true,
-    EnabledFolders: [],
+    IsDisabled: requestedPolicy.IsDisabled === true,
+    IsHidden: requestedPolicy.IsHidden === undefined ? true : !!requestedPolicy.IsHidden,
+    // Padrão visual das capturas: permissões marcadas ligadas; desmarcadas desligadas.
+    EnableCollectionManagement: requestedPolicy.EnableCollectionManagement === undefined ? false : !!requestedPolicy.EnableCollectionManagement,
+    EnableSubtitleManagement: requestedPolicy.EnableSubtitleManagement === undefined ? false : !!requestedPolicy.EnableSubtitleManagement,
+    EnableLyricManagement: requestedPolicy.EnableLyricManagement === undefined ? true : !!requestedPolicy.EnableLyricManagement,
+    EnableLiveTvAccess: requestedPolicy.EnableLiveTvAccess === undefined ? true : !!requestedPolicy.EnableLiveTvAccess,
+    EnableLiveTvManagement: requestedPolicy.EnableLiveTvManagement === undefined ? true : !!requestedPolicy.EnableLiveTvManagement,
+    EnableMediaPlayback: requestedPolicy.EnableMediaPlayback === undefined ? true : !!requestedPolicy.EnableMediaPlayback,
+    EnableAudioPlaybackTranscoding: requestedPolicy.EnableAudioPlaybackTranscoding === undefined ? true : !!requestedPolicy.EnableAudioPlaybackTranscoding,
+    EnableVideoPlaybackTranscoding: requestedPolicy.EnableVideoPlaybackTranscoding === undefined ? true : !!requestedPolicy.EnableVideoPlaybackTranscoding,
+    EnablePlaybackRemuxing: requestedPolicy.EnablePlaybackRemuxing === undefined ? true : !!requestedPolicy.EnablePlaybackRemuxing,
+    EnableContentDeletion: requestedPolicy.EnableContentDeletion === undefined ? true : !!requestedPolicy.EnableContentDeletion,
+    EnableRemoteControlOfOtherUsers: requestedPolicy.EnableRemoteControlOfOtherUsers === undefined ? true : !!requestedPolicy.EnableRemoteControlOfOtherUsers,
+    EnableSharedDeviceControl: requestedPolicy.EnableSharedDeviceControl === undefined ? true : !!requestedPolicy.EnableSharedDeviceControl,
+    EnableContentDownloading: requestedPolicy.EnableContentDownloading === undefined ? true : !!requestedPolicy.EnableContentDownloading,
+    LoginAttemptsBeforeLockout: requestedPolicy.LoginAttemptsBeforeLockout === undefined ? 0 : Number(requestedPolicy.LoginAttemptsBeforeLockout),
+    MaxActiveSessions: requestedPolicy.MaxActiveSessions === undefined ? 5 : Number(requestedPolicy.MaxActiveSessions),
+    RemoteClientBitrateLimit: requestedPolicy.RemoteClientBitrateLimit === undefined ? 0 : Number(requestedPolicy.RemoteClientBitrateLimit),
+    SyncPlayAccess: requestedPolicy.SyncPlayAccess === undefined ? "CreateAndJoinGroups" : requestedPolicy.SyncPlayAccess,
+    EnableAllFolders: requestedPolicy.EnableAllFolders !== false,
+    EnabledFolders: Array.isArray(requestedPolicy.EnabledFolders) ? requestedPolicy.EnabledFolders : [],
   };
   const hashed = await hashPassword(password, hashIterations(c));
   await c.env.DB.prepare(
@@ -1358,7 +1478,13 @@ async function handleAuth(c: any) {
     await db.prepare("UPDATE Users SET Password = ? WHERE Id = ?").bind(hashed, user.Id).run();
     user.Password = hashed;
   }
-  await clearFailures(db, ip, username);
+  // A limpeza do histórico de tentativas é auxiliar: uma falha nessa operação
+  // não pode transformar uma autenticação válida em erro 500.
+  try {
+    await clearFailures(db, ip, username);
+  } catch (error) {
+    console.warn("[auth] Não foi possível limpar tentativas antigas; login continuará:", error);
+  }
 
   const info = extractAuth(c.req.raw);
   const token = await createSession(db, user.Id, info);
@@ -1455,30 +1581,49 @@ app.get("/Users/:userId", handleGetUserById);
 app.get("/users/:userId", handleGetUserById);
 
 const handleUpdatePolicy = async (c: any) => {
-  const user = await findUserByAnyId(c.env.DB, c.req.param("userId"));
-  if (!user) return c.json({ error: "User not found" }, 404);
-  const body: any = await c.req.json().catch(() => ({}));
-  if (!body || typeof body !== "object") return c.json({ error: "Invalid policy" }, 400);
-  const auth = currentAuth(c);
-  // Não deixa o admin remover o próprio acesso de administrador nem se desativar.
-  if (auth && auth.userId === user.Id) {
-    body.IsAdministrator = true;
-    body.IsDisabled = false;
+  try {
+    const user = await findUserByAnyId(c.env.DB, c.req.param("userId"));
+    if (!user) return c.json({ error: "User not found" }, 404);
+    // O administrador principal wtv2021 é imutável por esta API.
+    if (user.Id === LEGACY_ADMIN_ID || String(user.Name).toLowerCase() === "wtv2021") {
+      return c.json({ error: "A conta principal wtv2021 é protegida e não pode ser alterada por esta rota." }, 403);
+    }
+    const body: any = await c.req.json().catch(() => ({}));
+    if (!body || typeof body !== "object" || Array.isArray(body)) return c.json({ error: "Invalid policy" }, 400);
+    const auth = currentAuth(c);
+    const currentPolicy = parsePolicy(user, defaultPolicy);
+    const nextPolicy = { ...currentPolicy, ...body };
+    if (auth && auth.userId === user.Id) {
+      nextPolicy.IsAdministrator = true;
+      nextPolicy.IsDisabled = false;
+    }
+    await c.env.DB.prepare("UPDATE Users SET Policy = ? WHERE Id = ?").bind(JSON.stringify(nextPolicy), user.Id).run();
+    invalidateSessionCache((s) => s.userId === user.Id);
+    if (nextPolicy.IsDisabled) await deleteUserSessions(c.env.DB, user.Id);
+    return c.body(null, 204);
+  } catch (error) {
+    console.error("[users] Falha ao salvar permissões:", error);
+    return c.json({ error: "Não foi possível salvar as permissões. O banco não confirmou a alteração." }, 503);
   }
-  await c.env.DB.prepare("UPDATE Users SET Policy = ? WHERE Id = ?").bind(JSON.stringify(body), user.Id).run();
-  invalidateSessionCache((s) => s.userId === user.Id);
-  if (body.IsDisabled) await deleteUserSessions(c.env.DB, user.Id);
-  return c.body(null, 204);
 };
 app.post("/Users/:userId/Policy", handleUpdatePolicy);
 app.post("/users/:userId/policy", handleUpdatePolicy);
 
 const handleUpdateUserConfig = async (c: any) => {
-  const user = await findUserByAnyId(c.env.DB, c.req.param("userId"));
-  if (!user) return c.json({ error: "User not found" }, 404);
-  const body = await c.req.json().catch(() => ({}));
-  await c.env.DB.prepare("UPDATE Users SET Configuration = ? WHERE Id = ?").bind(JSON.stringify(body), user.Id).run();
-  return c.body(null, 204);
+  try {
+    const user = await findUserByAnyId(c.env.DB, c.req.param("userId"));
+    if (!user) return c.json({ error: "User not found" }, 404);
+    if (user.Id === LEGACY_ADMIN_ID || String(user.Name).toLowerCase() === "wtv2021") {
+      return c.json({ error: "A conta principal wtv2021 é protegida e não pode ser alterada por esta rota." }, 403);
+    }
+    const body = await c.req.json();
+    if (!body || typeof body !== "object" || Array.isArray(body)) return c.json({ error: "Invalid configuration" }, 400);
+    await c.env.DB.prepare("UPDATE Users SET Configuration = ? WHERE Id = ?").bind(JSON.stringify(body), user.Id).run();
+    return c.body(null, 204);
+  } catch (error) {
+    console.error("[users] Falha ao salvar configuração do usuário:", error);
+    return c.json({ error: "Não foi possível salvar a configuração do usuário. Os dados anteriores foram preservados." }, 503);
+  }
 };
 app.post("/Users/:userId/Configuration", handleUpdateUserConfig);
 app.post("/users/:userId/configuration", handleUpdateUserConfig);
@@ -1523,18 +1668,23 @@ app.post("/Users/:userId/Password", (c) => handleChangePassword(c, c.req.param("
 app.post("/users/:userId/password", (c) => handleChangePassword(c, c.req.param("userId")));
 
 const handleDeleteUser = async (c: any) => {
-  const user = await findUserByAnyId(c.env.DB, c.req.param("userId"));
-  if (!user) return c.body(null, 204);
-  const auth = currentAuth(c);
-  if (user.Id === DEFAULT_ADMIN_ID || (auth && auth.userId === user.Id)) {
-    return c.json({ error: "Cannot delete this user" }, 400);
+  try {
+    const user = await findUserByAnyId(c.env.DB, c.req.param("userId"));
+    if (!user) return c.body(null, 204);
+    const auth = currentAuth(c);
+    if (user.Id === DEFAULT_ADMIN_ID || (auth && auth.userId === user.Id)) return c.json({ error: "Cannot delete this user" }, 400);
+    const result = await c.env.DB.batch([
+      c.env.DB.prepare("DELETE FROM Sessions WHERE UserId = ?").bind(user.Id),
+      c.env.DB.prepare("DELETE FROM UserItemData WHERE UserId = ? OR UserId = ?").bind(user.Id, toValidUuid(user.Id)),
+      c.env.DB.prepare("DELETE FROM Users WHERE Id = ?").bind(user.Id),
+    ]);
+    if (result.some((item: any) => item?.success === false)) throw new Error("D1 recusou remover o usuário");
+    invalidateSessionCache((s) => s.userId === user.Id);
+    return c.body(null, 204);
+  } catch (error) {
+    console.error("[users] Falha ao remover usuário:", error);
+    return c.json({ error: "Não foi possível remover o usuário. O banco não confirmou a operação; os registros foram preservados." }, 503);
   }
-  await deleteUserSessions(c.env.DB, user.Id);
-  await c.env.DB.batch([
-    c.env.DB.prepare("DELETE FROM Users WHERE Id = ?").bind(user.Id),
-    c.env.DB.prepare("DELETE FROM UserItemData WHERE UserId = ?").bind(toValidUuid(user.Id)),
-  ]);
-  return c.body(null, 204);
 };
 app.delete("/Users/:userId", handleDeleteUser);
 app.delete("/users/:userId", handleDeleteUser);
@@ -1901,12 +2051,17 @@ app.post("/Library/VirtualFolders", async (c) => {
 });
 
 app.post("/Library/VirtualFolders/Name", async (c) => {
-  const name = c.req.query("name") || "";
-  const newName = c.req.query("newName") || "";
-  if (name && newName) {
-    await c.env.DB.prepare("UPDATE Libraries SET Name = ? WHERE Name = ?").bind(newName, name).run();
+  try {
+    const name = c.req.query("name") || "";
+    const newName = c.req.query("newName") || "";
+    if (!name || !newName) return c.json({ error: "Informe o nome atual e o novo nome da biblioteca." }, 400);
+    const result = await c.env.DB.prepare("UPDATE Libraries SET Name = ? WHERE Name = ?").bind(newName, name).run();
+    if (!result.meta?.changes) return c.json({ error: "Biblioteca não encontrada." }, 404);
+    return c.body(null, 204);
+  } catch (error) {
+    console.error("[libraries] Falha ao renomear biblioteca:", error);
+    return c.json({ error: "Não foi possível renomear a biblioteca. O banco não confirmou a alteração." }, 503);
   }
-  return c.body(null, 204);
 });
 
 // Remove o prefixo "/" que o DirectoryBrowser adiciona e extrai o ID do Google Drive
@@ -1962,13 +2117,24 @@ app.delete("/Library/VirtualFolders/Paths", async (c) => {
 });
 
 app.delete("/Library/VirtualFolders", async (c) => {
-  const name = c.req.query("name") || "";
-  const lib: any = await c.env.DB.prepare("SELECT Id FROM Libraries WHERE Name = ?").bind(name).first();
-  if (lib) {
-    await c.env.DB.prepare("DELETE FROM Items WHERE LibraryId = ?").bind(lib.Id).run();
-    await c.env.DB.prepare("DELETE FROM Libraries WHERE Id = ?").bind(lib.Id).run();
+  try {
+    const name = c.req.query("name") || "";
+    if (!name) return c.json({ error: "Nome da biblioteca não informado." }, 400);
+    const lib: any = await c.env.DB.prepare("SELECT Id FROM Libraries WHERE Name = ?").bind(name).first();
+    if (!lib) return c.json({ error: "Biblioteca não encontrada." }, 404);
+    const id = String(lib.Id);
+    const result = await c.env.DB.batch([
+      c.env.DB.prepare("DELETE FROM SyncQueue WHERE JobKey LIKE ?").bind(id + ":%"),
+      c.env.DB.prepare("DELETE FROM SyncJobs WHERE JobKey LIKE ?").bind(id + ":%"),
+      c.env.DB.prepare("DELETE FROM Items WHERE LibraryId = ?").bind(id),
+      c.env.DB.prepare("DELETE FROM Libraries WHERE Id = ?").bind(id),
+    ]);
+    if (result.some((item: any) => item?.success === false)) throw new Error("D1 recusou excluir a biblioteca.");
+    return c.body(null, 204);
+  } catch (error) {
+    console.error("[libraries] Falha ao excluir biblioteca:", error);
+    return c.json({ error: "Não foi possível excluir a biblioteca. O banco não confirmou a operação." }, 503);
   }
-  return c.body(null, 204);
 });
 
 app.post("/Library/Refresh", async (c) => {
@@ -2400,28 +2566,84 @@ app.get("/Items/Filters2", (c) =>
 );
 
 app.get("/Items/:itemId/Ancestors", (c) => c.json([]));
-app.get("/Items/:itemId/ThemeMedia", (c) => {
+app.get("/Items/:itemId/ThemeMedia", async (c) => {
   const itemId = c.req.param("itemId");
-  return c.json({
-    ThemeVideosResult: {
-      OwnerId: itemId,
-      Items: [],
-      TotalRecordCount: 0,
-      StartIndex: 0,
-    },
-    ThemeSongsResult: {
-      OwnerId: itemId,
-      Items: [],
-      TotalRecordCount: 0,
-      StartIndex: 0,
-    },
+  const empty = {
+    ThemeVideosResult: { OwnerId: itemId, Items: [], TotalRecordCount: 0, StartIndex: 0 },
+    ThemeSongsResult: { OwnerId: itemId, Items: [], TotalRecordCount: 0, StartIndex: 0 },
     SoundtrackSongsResult: {
       OwnerId: "00000000000000000000000000000000",
       Items: [],
       TotalRecordCount: 0,
       StartIndex: 0,
     },
-  });
+    WtvTrailer: null,
+  };
+
+  try {
+    let item: any = await c.env.DB.prepare(
+      "SELECT Id, Uuid, Name, Type, ParentId, TmdbId FROM Items WHERE Id = ? OR Uuid = ? LIMIT 1"
+    ).bind(itemId, itemId).first();
+    if (!item) return c.json(empty);
+
+    // Episódios usam o trailer da série correspondente.
+    if (item.Type === "Episode") {
+      const season: any = item.ParentId
+        ? await c.env.DB.prepare("SELECT Id, ParentId, Type FROM Items WHERE Id = ?").bind(item.ParentId).first()
+        : null;
+      const seriesId = season?.Type === "Series" ? season.Id : season?.ParentId;
+      if (seriesId) {
+        const series: any = await c.env.DB.prepare(
+          "SELECT Id, Name, Type, TmdbId FROM Items WHERE Id = ?"
+        ).bind(seriesId).first();
+        if (series) item = series;
+      }
+    }
+
+    const mediaType = item.Type === "Series" ? "tv" : "movie";
+    let tmdbId = item.TmdbId ? String(item.TmdbId) : "";
+    if (!tmdbId && (item.Type === "Movie" || item.Type === "Series")) {
+      const found = await searchTmdb((c.env.TMDB_READ_TOKEN || c.env.TMDB_API_KEY), item.Name || "", item.Type);
+      if (found) tmdbId = String(found.id);
+    }
+    if (!tmdbId || !(c.env.TMDB_READ_TOKEN || c.env.TMDB_API_KEY)) return c.json(empty);
+
+    const getVideos = async (language: string) => {
+      const url = "https://api.themoviedb.org/3/" + mediaType + "/" +
+        encodeURIComponent(tmdbId) + "/videos?language=" + language;
+      const response = await fetch(url, {
+        headers: {
+          Accept: "application/json",
+          Authorization: "Bearer " + (c.env.TMDB_READ_TOKEN || c.env.TMDB_API_KEY),
+        },
+      });
+      if (!response.ok) return [];
+      const data: any = await response.json();
+      return Array.isArray(data.results) ? data.results : [];
+    };
+
+    let videos = await getVideos("pt-BR");
+    if (!videos.some((v: any) => v.site === "YouTube" && (v.type === "Trailer" || v.type === "Teaser"))) {
+      videos = videos.concat(await getVideos("en-US"));
+    }
+    const trailer = videos.find((v: any) => v.site === "YouTube" && v.type === "Trailer" && v.official)
+      || videos.find((v: any) => v.site === "YouTube" && v.type === "Trailer")
+      || videos.find((v: any) => v.site === "YouTube" && v.type === "Teaser");
+
+    if (!trailer?.key) return c.json(empty);
+    return c.json({
+      ...empty,
+      WtvTrailer: {
+        key: String(trailer.key),
+        name: String(trailer.name || "Trailer"),
+        site: "YouTube",
+        type: String(trailer.type || "Trailer"),
+      },
+    });
+  } catch (error) {
+    console.error("[TMDB] trailer lookup failed:", error);
+    return c.json(empty);
+  }
 });
 app.get("/Items/:itemId/Similar", (c) =>
   c.json({ Items: [], TotalRecordCount: 0 }),
@@ -2866,7 +3088,7 @@ const handleResume = async (c: any) => {
           sBackdrop = series.BackdropImageFileId;
           if (series.TmdbId) {
             const seasonNum = row.ParentIndexNumber || (season ? season.IndexNumber : 1) || 1;
-            const epMap = await getTvSeasonEpisodes(c.env.TMDB_API_KEY, parseInt(series.TmdbId), seasonNum);
+            const epMap = await getTvSeasonEpisodes((c.env.TMDB_READ_TOKEN || c.env.TMDB_API_KEY), parseInt(series.TmdbId), seasonNum);
             const tmdbEp = epMap.get(row.IndexNumber || 1);
             if (tmdbEp) {
               if (tmdbEp.name) epName = `${row.IndexNumber || 1}. ${tmdbEp.name}`;
@@ -3303,13 +3525,13 @@ const getItemById = async (c: any, itemId: string) => {
   if (isSeries || row.Type === "Movie") {
     let tmdbId = row.TmdbId;
     if (!tmdbId) {
-      const searchRes = await searchTmdb(c.env.TMDB_API_KEY, row.Name, row.Type);
+      const searchRes = await searchTmdb((c.env.TMDB_READ_TOKEN || c.env.TMDB_API_KEY), row.Name, row.Type);
       if (searchRes) {
         tmdbId = searchRes.id;
       }
     }
     if (tmdbId) {
-      tmdbDet = await getTmdbDetails(c.env.TMDB_API_KEY, tmdbId, row.Type);
+      tmdbDet = await getTmdbDetails((c.env.TMDB_READ_TOKEN || c.env.TMDB_API_KEY), tmdbId, row.Type);
       if (tmdbDet && (!row.Overview || !row.TmdbId || !row.PrimaryImageFileId)) {
         c.executionCtx?.waitUntil(
           c.env.DB.prepare(`
@@ -3587,10 +3809,11 @@ const imageHandler = async (c: any) => {
     const tmdbPersonId = itemId.replace("person_", "");
     if (/^\d+$/.test(tmdbPersonId)) {
       try {
-        const pRes = await fetch(`https://api.themoviedb.org/3/person/${tmdbPersonId}?api_key=${encodeURIComponent(c.env.TMDB_API_KEY || "")}`, {
+        const pRes = await fetch(`https://api.themoviedb.org/3/person/${tmdbPersonId}`, {
           headers: {
             "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
             "Accept": "application/json",
+            "Authorization": "Bearer " + ((c.env.TMDB_READ_TOKEN || c.env.TMDB_API_KEY) || ""),
           }
         });
         if (pRes.ok) {
@@ -3632,7 +3855,7 @@ const imageHandler = async (c: any) => {
     if (series) {
       let seriesTmdbId = series.TmdbId;
       if (!seriesTmdbId) {
-        const sSearch = await searchTmdb(c.env.TMDB_API_KEY, series.Name, "Series");
+        const sSearch = await searchTmdb((c.env.TMDB_READ_TOKEN || c.env.TMDB_API_KEY), series.Name, "Series");
         if (sSearch) {
           seriesTmdbId = sSearch.id;
           c.executionCtx?.waitUntil(
@@ -3645,7 +3868,7 @@ const imageHandler = async (c: any) => {
       if (seriesTmdbId) {
         const seasonNum = item.ParentIndexNumber || (season ? season.IndexNumber : 1) || 1;
         const epNum = item.IndexNumber || 1;
-        const epMap = await getTvSeasonEpisodes(c.env.TMDB_API_KEY, parseInt(seriesTmdbId), seasonNum);
+        const epMap = await getTvSeasonEpisodes((c.env.TMDB_READ_TOKEN || c.env.TMDB_API_KEY), parseInt(seriesTmdbId), seasonNum);
         const tmdbEp = epMap.get(epNum);
         if (tmdbEp && tmdbEp.stillPath) {
           c.executionCtx?.waitUntil(
@@ -3677,7 +3900,7 @@ const imageHandler = async (c: any) => {
 
   // 2.3 Movies or Series without an image: search TMDB
   const tmdbData = await searchTmdb(
-    c.env.TMDB_API_KEY,
+    (c.env.TMDB_READ_TOKEN || c.env.TMDB_API_KEY),
     item.Name as string,
     item.Type as any,
   );
@@ -3815,14 +4038,14 @@ app.get("/Items/:itemId/RemoteImages", async (c) => {
   if (item.TmdbId) {
     tmdbId = parseInt(item.TmdbId);
   } else {
-    const s = await searchTmdb(c.env.TMDB_API_KEY, item.Name, item.Type);
+    const s = await searchTmdb((c.env.TMDB_READ_TOKEN || c.env.TMDB_API_KEY), item.Name, item.Type);
     if (s) {
       tmdbId = s.id;
     }
   }
 
   if (tmdbId) {
-    const images = await getTmdbImages(c.env.TMDB_API_KEY, tmdbId, type);
+    const images = await getTmdbImages((c.env.TMDB_READ_TOKEN || c.env.TMDB_API_KEY), tmdbId, type);
     const mapped = images
       .filter((img) => !imageType || img.type.toLowerCase() === imageType.toLowerCase())
       .map((img) => ({
@@ -4333,7 +4556,7 @@ const handleShowsEpisodes = async (c: any) => {
       const sRow = seasonMap.get(realSeasonId) || await resolveItem(c.env.DB, realSeasonId);
       if (sRow) seasonNum = sRow.IndexNumber || 1;
     }
-    tmdbSeasonEpMap = await getTvSeasonEpisodes(c.env.TMDB_API_KEY, parseInt(series.TmdbId), seasonNum);
+    tmdbSeasonEpMap = await getTvSeasonEpisodes((c.env.TMDB_READ_TOKEN || c.env.TMDB_API_KEY), parseInt(series.TmdbId), seasonNum);
   }
 
   const totalRecordCount = results.length;
@@ -4640,7 +4863,7 @@ const handleRemoteSearch = async (c: any, defaultType: "Movie" | "Series" | "Per
   const tmdbId = searchInfo.ProviderIds?.Tmdb || searchInfo.ProviderIds?.tmdb || searchInfo.providerIds?.tmdb || searchInfo.providerIds?.Tmdb;
   const imdbId = searchInfo.ProviderIds?.Imdb || searchInfo.ProviderIds?.imdb || searchInfo.providerIds?.imdb || searchInfo.providerIds?.Imdb;
 
-  const apiKey = c.env.TMDB_API_KEY || "";
+  const apiKey = (c.env.TMDB_READ_TOKEN || c.env.TMDB_API_KEY) || "";
   console.log(`[RemoteSearch] type=${defaultType} query="${query}" year=${year} tmdbId=${tmdbId} imdbId=${imdbId}`);
   const results = await searchTmdbRemote(
     apiKey,
@@ -4694,7 +4917,7 @@ const handleRemoteSearchApply = async (c: any) => {
   let fullDetails = null;
   if (tmdbId) {
     fullDetails = await getTmdbDetails(
-      c.env.TMDB_API_KEY,
+      (c.env.TMDB_READ_TOKEN || c.env.TMDB_API_KEY),
       parseInt(tmdbId),
       item.Type === "Series" ? "Series" : "Movie"
     );
@@ -4769,7 +4992,7 @@ const handleNextUp = async (c: any) => {
     if (series) {
       seriesId = series.Id;
       if (series.TmdbId) {
-        tmdbSeasonEpMap = await getTvSeasonEpisodes(c.env.TMDB_API_KEY, parseInt(series.TmdbId), 1);
+        tmdbSeasonEpMap = await getTvSeasonEpisodes((c.env.TMDB_READ_TOKEN || c.env.TMDB_API_KEY), parseInt(series.TmdbId), 1);
       }
     }
   }
@@ -4824,7 +5047,7 @@ const handleNextUp = async (c: any) => {
 
     let tmdbEp = tmdbSeasonEpMap?.get(row.IndexNumber);
     if (!tmdbEp && sRow?.TmdbId) {
-      const epMap = await getTvSeasonEpisodes(c.env.TMDB_API_KEY, parseInt(sRow.TmdbId), row.ParentIndexNumber || 1);
+      const epMap = await getTvSeasonEpisodes((c.env.TMDB_READ_TOKEN || c.env.TMDB_API_KEY), parseInt(sRow.TmdbId), row.ParentIndexNumber || 1);
       tmdbEp = epMap.get(row.IndexNumber);
     }
 
@@ -4880,8 +5103,8 @@ const handleNextUp = async (c: any) => {
 app.get("/Shows/NextUp", handleNextUp);
 app.get("/shows/nextup", handleNextUp);
 
-// LiveTv mocks to avoid 404s
-app.get("/LiveTv/*", (c) => c.json({ Items: [], TotalRecordCount: 0, StartIndex: 0 }));
+// Rotas reais de IPTV por listas M3U/M3U8 cadastradas pelo administrador.
+registerIptvRoutes(app);
 
 const handlePlaybackInfo = async (c: any) => {
   let body: any = {};
